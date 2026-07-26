@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>404 • lsbunkr</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Grenze:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 2rem;
+    }
+
+    .code {
+      font-family: var(--mono);
+      font-size: clamp(5rem, 20vw, 10rem);
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      color: var(--panel);
+      line-height: 1;
+      user-select: none;
+    }
+
+    .code:hover {
+      color: var(--accent);
+      transition: .15s ease;
+      transform: scale(1.05);
+    }
+
+    .message {
+      font-size: 1.1rem;
+      color: var(--muted);
+      margin-top: 1.5rem;
+      line-height: 1.6;
+    }
+
+    .message em {
+      color: var(--text);
+      font-style: normal;
+    }
+
+    .back-link {
+      display: inline-block;
+      margin-top: 2.5rem;
+      padding: 0.6rem 1.4rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: .85rem;
+      color: var(--muted);
+      transition: .15s ease;
+      font-family: 'Grenze', serif;
+    }
+
+    .back-link:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="site-header"></div>
+
+  <div>
+    <div class="code">404</div>
+    <p class="message">
+      Se você estava procurando por <em>nada</em>,<br>parabéns. Você encontrou.
+    </p>
+    <a href="/" class="back-link">← voltar ao início</a>
+  </div>
+
+  <div id="site-footer"></div>
+  <script src="shared/loader.js"></script>
+</body>
+
+</html>

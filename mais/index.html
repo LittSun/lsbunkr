@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mais+ • lsbunkr</title>
+    <meta name="description" content="Ferramentas para o Projeto Mais+." />
+    <meta property="og:title" content="Mais+ • lsbunkr" />
+    <meta property="og:description" content="Ferramentas para o Projeto Mais+." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Mais+ • lsbunkr" />
+    <meta name="twitter:description" content="Ferramentas para o Projeto Mais+." />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Grenze:ital,wght@0,100..900;1,100..900&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="../styles.css">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="icon" href="/favicon.ico">
+</head>
+
+<body>
+    <div id="site-header"></div>
+
+    <div id="page-layout">
+
+        <div id="centre-panel-wrap">
+            <ul class="tabs" id="tabby">
+                <li id="tablink-consulta" class="tab-btn active" data-tab="consulta">Consulta</li>
+            </ul>
+
+            <div id="centre-panel">
+
+                <div id="tab-consulta" class="tab-pane active">
+
+                    <div class="form-group">
+                        <label class="field-label">Contas participantes (um por linha)</label>
+                        <label for="csv-input" class="file-input-label" id="file-label">
+                            Escolher arquivo CSV com coluna 'username'
+                        </label>
+                        <input type="file" id="csv-input" accept=".csv" />
+                        <textarea id="input-text"
+                            placeholder="Coloque as contas participantes aqui ou carregue um arquivo .csv acima"></textarea>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="field-label" for="date-start">Data inicial</label>
+                            <input type="date" id="date-start" />
+                        </div>
+                        <div class="form-group">
+                            <label class="field-label" for="date-end">Data final</label>
+                            <input type="date" id="date-end" />
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="field-label" for="qid-text">QIDs/propriedades a destacar (um por linha)</label>
+                        <textarea id="qid-text" placeholder="Q12345&#10;P67890"></textarea>
+                    </div>
+
+                    <button id="process-btn">Processar</button>
+
+                    <div id="status" class="status-text"></div>
+
+                </div>
+            </div>
+        </div>
+
+        <div id="about-panel-wrap">
+            <ul class="tabs">
+                <li class="tab-btn active">Sobre</li>
+            </ul>
+            <div id="about-panel">
+                <p>
+                    Ferramentas desenvolvido durante participação com o <a
+                        href="https://meta.wikimedia.org/wiki/Projeto_Mais_Teoria_da_Hist%C3%B3ria_na_Wiki"
+                        title="Projeto Mais+ na MetaWiki">Projeto Mais+</a>.
+                </p>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="site-footer"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="../shared/loader.js"></script>
+    <script src="../theme.js"></script>
+    <script src="script.js"></script>
+    <script>
+        const start = new Date();
+
+        document.getElementById('date-start').valueAsDate = start;
+
+        const end = new Date(start);
+        end.setDate(end.getDate() + 6);
+
+        document.getElementById('date-end').valueAsDate = end;
+    </script>
+</body>
+
+</html>

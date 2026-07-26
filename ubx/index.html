@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Userboxes • lsbunkr</title>
+  <meta name="description"
+    content="Crie userboxes personalizadas com cores, texto e opções avançadas para a Wikipédia." />
+  <meta property="og:title" content="Userboxes • lsbunkr" />
+  <meta property="og:description"
+    content="Crie userboxes personalizadas com cores, texto e opções avançadas para a Wikipédia." />
+  <meta property="og:image" content="https://home.lsbunkr.org/ubx/ubx.png" />
+  <meta property="og:url" content="https://home.lsbunkr.org/ubx/" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Userboxes • lsbunkr" />
+  <meta name="twitter:description"
+    content="Crie userboxes personalizadas com cores, texto e opções avançadas para a Wikipédia." />
+  <meta name="twitter:image" content="https://home.lsbunkr.org/ubx/ubx.png" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Grenze:ital,wght@0,100..900;1,100..900&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet"
+    href="https://pt.wikipedia.org/w/load.php?lang=pt&modules=ext.checkUser.styles%7Cext.cite.parsoid.styles%7Cext.cite.styles%7Cext.echo.styles.badge%7Cext.inputBox.styles%7Cext.uls.interlanguage%7Cext.visualEditor.desktopArticleTarget.noscript%7Cext.wikimediamessages.styles%7Cjquery.makeCollapsible.styles%7Cmediawiki.htmlform.ooui.styles%7Cmediawiki.skinning.content.parsoid%7Cmediawiki.special%7Cmediawiki.widgets.styles%7Coojs-ui-core.icons%2Cstyles%7Coojs-ui.styles.icons-alerts%2Cindicators%7Cskins.vector.icons%2Cstyles%7Cskins.vector.search.codex.styles&only=styles&skin=vector-2022">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="/favicon.ico">
+</head>
+
+<body>
+  <div class="ub-wrap">
+
+    <div id="site-header"></div>
+
+    <div class="ub-layout" id="wrapper">
+
+      <div id="create">
+
+        <ul class="tabs" id="tabby">
+          <li id="tablink-basico" class="tab-btn active" data-tab="basico" onclick="switchTab('basico')">Básico</li>
+          <li id="tablink-cores" class="tab-btn" data-tab="cores" onclick="switchTab('cores')">Cores</li>
+          <li id="tablink-avancado" class="tab-btn" data-tab="avancado" onclick="switchTab('avancado')">Avançado</li>
+          <li id="tablink-dicas" class="tab-btn" data-tab="dicas" onclick="switchTab('dicas')">Dicas</li>
+        </ul>
+
+        <div class="ub-panel">
+
+          <div id="tab-basico" class="tab-pane active">
+            <h3>Conteúdo</h3>
+
+            <div class="field">
+              <label for="f-id">Texto/imagem da caixa esquerda (id)</label>
+              <input type="text" id="f-id" value="ID">
+              <div class="img-status" id="img-status"></div>
+              <div class="field-hint">
+                Suporta <code>[[Arquivo:Nome.png|40px]]</code> para imagens do Commons
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="f-info">Texto da caixa direita (info)</label>
+              <textarea id="f-info">{{Est@ usuári@}} está criando uma [[WP:UBX|userbox]] de exemplo.</textarea>
+              <button type="button" id="insert-gender-btn" class="insert-btn">Adicionar gênero para usuário</button>
+              <div class="field-hint">
+                Suporta <code>[[Página]]</code>, <code>[[Página|texto]]</code> e HTML inline
+              </div>
+            </div>
+
+            <h3 style="margin-top:1rem">Tipo de saída</h3>
+            <div class="seg-ctrl">
+              <button class="seg-btn active" data-type="0">{{Userbox}}</button>
+              <button class="seg-btn" data-type="1">subst:</button>
+            </div>
+
+            <button type="button" id="reset-btn" class="insert-btn" style="margin-top:.75rem">Resetar campos</button>
+          </div>
+
+          <div id="tab-cores" class="tab-pane" style="display:none">
+
+            <h3>Esquemas pré-definidos</h3>
+            <div class="scheme-grid" id="scheme-grid"></div>
+
+            <h3>Cores personalizadas</h3>
+
+            <div class="field field-with-reset">
+              <label for="f-borderc">Cor da borda</label>
+              <div class="color-row">
+                <input type="text" id="f-borderc" value="#999999" data-default="#999999">
+                <button type="button" class="reset-field-btn" data-target="f-borderc" title="Resetar">↻</button>
+                <div class="color-swatch" id="sw-borderc">
+                  <input type="color" id="cp-borderc" value="#999999" data-default="#999999">
+                </div>
+              </div>
+            </div>
+
+            <div class="field field-with-reset">
+              <label for="f-idback">Fundo da caixa esquerda (id-c)</label>
+              <div class="color-row">
+                <input type="text" id="f-idback" value="#DDDDDD" data-default="#DDDDDD">
+                <button type="button" class="reset-field-btn" data-target="f-idback" title="Resetar">↻</button>
+                <div class="color-swatch" id="sw-idback">
+                  <input type="color" id="cp-idback" value="#DDDDDD" data-default="#DDDDDD">
+                </div>
+              </div>
+            </div>
+
+            <div class="field field-with-reset">
+              <label for="f-infoback">Fundo da caixa direita (info-c)</label>
+              <div class="color-row">
+                <input type="text" id="f-infoback" value="#EEEEEE" data-default="#EEEEEE">
+                <button type="button" class="reset-field-btn" data-target="f-infoback" title="Resetar">↻</button>
+                <div class="color-swatch" id="sw-infoback">
+                  <input type="color" id="cp-infoback" value="#EEEEEE" data-default="#EEEEEE">
+                </div>
+              </div>
+            </div>
+
+            <div class="field field-with-reset">
+              <label for="f-idcolor">Cor do texto esquerdo (id-fc)</label>
+              <div class="color-row">
+                <input type="text" id="f-idcolor" value="#000000" data-default="#000000">
+                <button type="button" class="reset-field-btn" data-target="f-idcolor" title="Resetar">↻</button>
+                <div class="color-swatch" id="sw-idcolor">
+                  <input type="color" id="cp-idcolor" value="#000000" data-default="#000000">
+                </div>
+              </div>
+            </div>
+
+            <div class="field field-with-reset">
+              <label for="f-infocolor">Cor do texto direito (info-fc)</label>
+              <div class="color-row">
+                <input type="text" id="f-infocolor" value="#000000" data-default="#000000">
+                <button type="button" class="reset-field-btn" data-target="f-infocolor" title="Resetar">↻</button>
+                <div class="color-swatch" id="sw-infocolor">
+                  <input type="color" id="cp-infocolor" value="#000000" data-default="#000000">
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <div id="tab-avancado" class="tab-pane" style="display:none">
+
+            <h3>Caixa esquerda</h3>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div class="field field-with-reset">
+                <label for="f-idsize">Tamanho da fonte (pt)</label>
+                <div class="input-reset-row">
+                  <input type="number" id="f-idsize" value="14" min="6" max="72" data-default="14">
+                  <button type="button" class="reset-field-btn" data-target="f-idsize" title="Resetar">↻</button>
+                </div>
+              </div>
+              <div class="field field-with-reset">
+                <label for="f-idlh">Altura da linha</label>
+                <div class="input-reset-row">
+                  <input type="text" id="f-idlh" value="1.25em" data-default="1.25em">
+                  <button type="button" class="reset-field-btn" data-target="f-idlh" title="Resetar">↻</button>
+                </div>
+              </div>
+              <div class="field field-with-reset">
+                <label for="f-idw">Largura (px)</label>
+                <div class="input-reset-row">
+                  <input type="number" id="f-idw" placeholder="auto" min="10" max="200" data-default="">
+                  <button type="button" class="reset-field-btn" data-target="f-idw" title="Resetar">↻</button>
+                </div>
+              </div>
+              <div class="field field-with-reset">
+                <label for="f-idh">Altura (px)</label>
+                <div class="input-reset-row">
+                  <input type="number" id="f-idh" placeholder="auto" min="10" max="200" data-default="">
+                  <button type="button" class="reset-field-btn" data-target="f-idh" title="Resetar">↻</button>
+                </div>
+              </div>
+            </div>
+            <div class="field field-with-reset">
+              <label for="f-idop">CSS adicional (id-op)</label>
+              <div class="input-reset-row">
+                <input type="text" id="f-idop" placeholder="font-weight:bold;" data-default="">
+                <button type="button" class="reset-field-btn" data-target="f-idop" title="Resetar">↻</button>
+              </div>
+            </div>
+
+            <h3 style="margin-top:1rem">Caixa direita</h3>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div class="field field-with-reset">
+                <label for="f-infosize">Tamanho da fonte (pt)</label>
+                <div class="input-reset-row">
+                  <input type="number" id="f-infosize" value="8" min="6" max="72" data-default="8">
+                  <button type="button" class="reset-field-btn" data-target="f-infosize" title="Resetar">↻</button>
+                </div>
+              </div>
+              <div class="field field-with-reset">
+                <label for="f-infolh">Altura da linha</label>
+                <div class="input-reset-row">
+                  <input type="text" id="f-infolh" value="1.25em" data-default="1.25em">
+                  <button type="button" class="reset-field-btn" data-target="f-infolh" title="Resetar">↻</button>
+                </div>
+              </div>
+            </div>
+            <div class="field field-with-reset">
+              <label for="f-infoop">CSS adicional (info-op)</label>
+              <div class="input-reset-row">
+                <input type="text" id="f-infoop" placeholder="font-style:italic;" data-default="">
+                <button type="button" class="reset-field-btn" data-target="f-infoop" title="Resetar">↻</button>
+              </div>
+            </div>
+            <div class="field field-with-reset">
+              <label for="f-float">Posição (float)</label>
+              <div class="input-reset-row">
+                <select id="f-float" data-default="left">
+                  <option value="left">left (padrão)</option>
+                  <option value="right">right</option>
+                  <option value="none">none</option>
+                </select>
+                <button type="button" class="reset-field-btn" data-target="f-float" title="Resetar">↻</button>
+              </div>
+            </div>
+
+          </div>
+
+          <div id="tab-dicas" class="tab-pane" style="display:none">
+            <div class="cs-intro">
+              Clique em qualquer snippet para copiar. Tags HTML funcionam
+              diretamente nos campos <code>id</code> e <code>info</code> do {{Userbox}}.
+            </div>
+            <div id="cheat-sheet-content"></div>
+          </div>
+
+        </div><!-- .ub-panel -->
+      </div><!-- #create -->
+
+      <div id="result">
+
+        <ul class="tabs" id="rtabby">
+          <li id="rtablink-code" class="tab-btn ractive rtab-btn" data-rtab="code" onclick="switchrTab('code')">Código
+            gerado</li>
+          <li id="rtablink-about" class="tab-btn          rtab-btn" data-rtab="about" onclick="switchrTab('about')">
+            Sobre</li>
+        </ul>
+
+        <div id="rightcode" class="ub-panel">
+
+          <h3>Pré-visualização</h3>
+          <div id="contrast-warn" class="contrast-warn">⚠ Contraste baixo — pode ser ilegível</div>
+          <div class="preview-area">
+            <div id="outputuserbox">
+              <div class="ub-preview-box" id="prev-box">
+                <div class="ub-preview-id" id="prev-id">ID</div>
+                <div class="ub-preview-info" id="prev-info"></div>
+              </div>
+            </div>
+          </div>
+
+          <h3 style="margin-top:1.25rem">Tipo de saída</h3>
+          <div class="seg-ctrl">
+            <button class="seg-btn active" data-type="0">{{Userbox}}</button>
+            <button class="seg-btn" data-type="1">subst:</button>
+          </div>
+
+          <h3 style="margin-top:1rem">Código</h3>
+          <div class="code-wrap">
+            <div class="code-out" id="code-out"></div>
+            <button class="copy-btn" id="copy-btn">Copiar</button>
+          </div>
+          <div class="field-hint" style="margin-top:.625rem">
+            Cole na sua página de usuário na
+            <a href="https://pt.wikipedia.org" target="_blank">Wikipédia em português</a>.
+          </div>
+
+        </div><!-- #rightcode -->
+
+        <div id="rightabout" class="ub-panel" style="display:none">
+          <p>
+            Esta é uma versão do criador de userboxes originalmente escrito por
+            <a href="https://en.wikipedia.org/wiki/User:Richard_Ye">Richard Ye</a>
+            na Wikipédia em inglês, adaptado por
+            <a href="https://pt.wikipedia.org/wiki/User:Little_Sunshine">Little Sunshine</a>
+            para a Wikipédia em português.
+          </p>
+          <p>
+            Todo o código gerado é dedicado ao domínio público.
+            O código-fonte desta aplicação também é dedicado ao domínio público,
+            nos termos mais amplos permitidos por lei.
+          </p>
+          <p>
+            <a href="https://pt.wikipedia.org/wiki/User:Little_Sunshine">→ Contactar Little Sunshine</a>
+          </p>
+        </div><!-- #rightabout -->
+
+      </div><!-- #result -->
+
+    </div><!-- .ub-layout #wrapper -->
+
+  </div><!-- .ub-wrap -->
+
+  <div id="site-footer"></div>
+  <div id="cs-toast">✓ Copiado!</div>
+
+  <script src="../shared/loader.js"></script>
+  <script src="../theme.js"></script>
+  <script src="script.js"></script>
+</body>
+
+</html>

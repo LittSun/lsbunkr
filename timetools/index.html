@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TimeTools • lsbunkr</title>
+  <meta name="description"
+    content="Converte horas, minutos e segundos em segundos, e faz operações matemáticas com horários." />
+  <meta property="og:title" content="TimeTools • lsbunkr" />
+  <meta property="og:description"
+    content="Converte horas, minutos e segundos em segundos, e faz operações matemáticas com horários." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="TimeTools • lsbunkr" />
+  <meta name="twitter:description"
+    content="Converte horas, minutos e segundos em segundos, e faz operações matemáticas com horários." />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Grenze:ital,wght@0,100..900;1,100..900&display=swap"
+    rel="stylesheet">
+  <button class="btn btn-copy" id="copy-s2hms">Copiar</button>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="/favicon.ico">
+</head>
+
+<body>
+
+  <div id="site-header"></div>
+
+  <main>
+
+    <div class="mode-row">
+      <span class="mode-label">Modo</span>
+      <div class="toggle-wrap">
+        <button class="toggle-btn active" data-mode="hms2s">hms → s</button>
+        <button class="toggle-btn" data-mode="s2hms">s → hms</button>
+        <button class="toggle-btn" data-mode="calc">calculadora</button>
+      </div>
+    </div>
+
+    <div class="card">
+
+      <div id="panel-hms2s">
+        <div class="card-title">Horas · Minutos · Segundos → Segundos</div>
+
+        <div class="fields">
+          <div class="field-row">
+            <span class="field-label">Horas</span>
+            <input class="field-input" id="h" type="number" min="0" placeholder="0" />
+            <span class="field-unit">h</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Minutos</span>
+            <input class="field-input" id="m" type="number" min="0" max="59" placeholder="0" />
+            <span class="field-unit">m</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Segundos</span>
+            <input class="field-input" id="s" type="number" min="0" max="59" placeholder="0" />
+            <span class="field-unit">s</span>
+          </div>
+        </div>
+
+        <div class="divider">
+          <div class="divider-line"></div>
+          <span class="divider-icon">↓</span>
+          <div class="divider-line"></div>
+        </div>
+
+        <div class="result-box empty" id="result-hms2s">
+          <span class="result-value">—</span>
+          <span class="result-unit">segundos</span>
+        </div>
+
+        <div class="actions">
+          <button class="btn" id="clear-hms2s">Limpar</button>
+          <button class="btn btn-copy" id="copy-hms2s">Copiar</button>
+        </div>
+      </div>
+
+      <div id="panel-s2hms">
+        <div class="card-title">Segundos → Horas · Minutos · Segundos</div>
+
+        <div class="single-field">
+          <input class="field-input" id="sec-in" type="number" min="0" placeholder="ex: 3661" />
+          <span class="field-unit">s</span>
+        </div>
+
+        <div class="divider">
+          <div class="divider-line"></div>
+          <span class="divider-icon">↓</span>
+          <div class="divider-line"></div>
+        </div>
+
+        <div class="result-box empty" id="result-s2hms">
+          <span class="result-value">—</span>
+        </div>
+
+        <div class="actions">
+          <button class="btn" id="clear-s2hms">Limpar</button>
+          <button class="btn btn-copy" id="copy-s2hms">Copiar</button>
+        </div>
+      </div>
+
+      <div id="panel-calc" style="display: none;">
+        <div class="card-title">Calculadora de Horários</div>
+
+        <div class="calc-rows" id="calc-rows"></div>
+
+        <button type="button" class="calc-add-row-btn" id="calc-add-row">+ adicionar linha</button>
+
+        <div class="divider">
+          <div class="divider-line"></div>
+          <span class="divider-icon">↓</span>
+          <div class="divider-line"></div>
+        </div>
+
+        <div class="result-box empty" id="result-calc">
+          <span class="result-value">—</span>
+          <span class="result-unit"></span>
+        </div>
+
+        <div class="actions">
+          <button class="btn" id="clear-calc">Limpar</button>
+          <button class="btn btn-copy" id="copy-calc">Copiar</button>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="history-wrap" id="history-wrap">
+      <div class="history-title">Histórico</div>
+      <div class="history-list" id="history-list"></div>
+    </div>
+
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="../shared/loader.js"></script>
+  <script src="../theme.js"></script>
+  <script src="script.js"></script>
+</body>
+
+</html>
