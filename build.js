@@ -97,7 +97,8 @@ async function build() {
         buildDate
     };
 
-    const versionLabel = `${commit}${branch !== "unknown" ? ` (${branch})` : ""} · ${new Date(buildDate).toLocaleDateString("pt-BR")}`;
+    const hasBranch = branch && branch !== "unknown";
+    const versionLabel = `${commit}${hasBranch ? ` (${branch})` : ""} · ${new Date(buildDate).toLocaleDateString("pt-BR")}`;
 
     const repoUrl = "https://github.com/LittSun/lsbunkr";
     const versionLink = commit !== "unknown"
