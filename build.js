@@ -85,6 +85,25 @@ async function build() {
         force: true
     });
 
+    const commit = getGitCommit();
+    const branch = getGitBranch();
+    const gitDate = getGitDate();
+    const buildDate = new Date().toISOString();
+
+    const version = {
+        commit,
+        branch,
+        gitDate,
+        buildDate
+    };
+
+    const versionLabel = `${commit}${branch !== "unknown" ? ` (${branch})` : ""} · ${new Date(buildDate).toLocaleDateString("pt-BR")}`;
+
+    const repoUrl = "https://github.com/LittSun/lsbunkr";
+    const versionLink = commit !== "unknown"
+        ? `<a href="${repoUrl}/commit/${commit}" target="_blank" rel="noopener">${versionLabel}</a>`
+        : versionLabel;
+
     const files = walk(source);
 
     for (const file of files) {
@@ -102,9 +121,16 @@ async function build() {
             continue;
         }
 
-        const content = fs.readFileSync(file, "utf8");
+        let content = fs.readFileSync(file, "utf8");
 
         if (extension === ".html") {
+            
+            content = content
+                .replace(/\{\{\s*BUILD_VERSION_LINK\s*\}\}/g, versionLink)
+                .replace(/\{\{\s*BUILD_VERSION\s*\}\}/g, versionLabel)
+                .replace(/\{\{\s*BUILD_COMMIT\s*\}\}/g, commit)
+                .replace(/\{\{\s*BUILD_DATE\s*\}\}/g, new Date(buildDate).toLocaleDateString("pt-BR"));
+
             const { minify: minifyHTML } =
                 require("html-minifier-terser");
 
@@ -174,18 +200,6 @@ async function build() {
             fs.writeFileSync(destination, content);
         }
     }
-
-    const commit = getGitCommit();
-    const branch = getGitBranch();
-    const gitDate = getGitDate();
-    const buildDate = new Date().toISOString();
-
-    const version = {
-        commit,
-        branch,
-        gitDate,
-        buildDate
-    };
 
     fs.writeFileSync(
         path.join(output, "version.json"),
