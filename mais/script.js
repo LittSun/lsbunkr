@@ -99,6 +99,104 @@ function findQids(text, qids) {
 	});
 }
 
+const QID_RE = /^Q\d+$/;
+const labelCache = new Map();
+
+function getLabel(qid) {
+	return labelCache.get(qid) || '';
+}
+
+function chunkArray(arr, size) {
+	const out = [];
+	for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+	return out;
+}
+
+async function fetchLabelsForQids(qids, onProgress) {
+	const toFetch = [...new Set(qids)].filter(q => QID_RE.test(q) && !labelCache.has(q));
+	if (toFetch.length === 0) return labelCache;
+
+	const chunks = chunkArray(toFetch, 50);
+	let done = 0;
+
+	for (const chunk of chunks) {
+
+		const params = new URLSearchParams({
+			action: 'wbgetentities',
+			ids: chunk.join('|'),
+			props: 'labels',
+			languages: 'pt-br|pt',
+			languagefallback: '1',
+			format: 'json',
+			origin: '*'
+		});
+
+		let data;
+		try {
+			const res = await fetch(`${WIKIDATA_API}?${params.toString()}`);
+			if (!res.ok) throw new Error(`Erro HTTP ${res.status}`);
+			data = await res.json();
+		} catch (err) {
+			console.error('Erro ao buscar rótulos:', err);
+			chunk.forEach(qid => labelCache.set(qid, ''));
+			done += chunk.length;
+			if (onProgress) onProgress(done, toFetch.length);
+			continue;
+		}
+
+		const missing = [];
+
+		for (const qid of chunk) {
+			const entity = data.entities && data.entities[qid];
+			if (!entity || entity.missing !== undefined) {
+				labelCache.set(qid, '');
+				continue;
+			}
+			const labels = entity.labels || {};
+			const label = (labels['pt-br'] && labels['pt-br'].value)
+				|| (labels['pt'] && labels['pt'].value)
+				|| '';
+
+			if (label) {
+				labelCache.set(qid, label);
+			} else {
+				missing.push(qid);
+			}
+		}
+
+		if (missing.length) {
+			const paramsAll = new URLSearchParams({
+				action: 'wbgetentities',
+				ids: missing.join('|'),
+				props: 'labels',
+				format: 'json',
+				origin: '*'
+			});
+
+			try {
+				const resAll = await fetch(`${WIKIDATA_API}?${paramsAll.toString()}`);
+				if (!resAll.ok) throw new Error(`Erro HTTP ${resAll.status}`);
+				const dataAll = await resAll.json();
+
+				for (const qid of missing) {
+					const entity = dataAll.entities && dataAll.entities[qid];
+					const labels = entity && entity.labels;
+					const first = labels ? Object.values(labels)[0] : null;
+					labelCache.set(qid, first ? first.value : '');
+				}
+			} catch (err) {
+				console.error('Erro ao buscar rótulos originais:', err);
+				missing.forEach(qid => labelCache.set(qid, ''));
+			}
+		}
+
+		done += chunk.length;
+		if (onProgress) onProgress(done, toFetch.length);
+	}
+
+	return labelCache;
+}
+
 document.getElementById('process-btn').addEventListener('click', async function () {
 	const usernames = parseLines(document.getElementById('input-text').value);
 	const qids = parseLines(document.getElementById('qid-text').value).map(q => q.toUpperCase());
@@ -156,6 +254,27 @@ document.getElementById('process-btn').addEventListener('click', async function 
 			return;
 		}
 
+		const qidsToLookup = new Set();
+		allRows.forEach(r => {
+			if (QID_RE.test(r.pagina)) qidsToLookup.add(r.pagina);
+			if (r.qidsDestacados) {
+				r.qidsDestacados.split(', ').forEach(q => q && qidsToLookup.add(q));
+			}
+		});
+
+		if (qidsToLookup.size) {
+			await fetchLabelsForQids([...qidsToLookup], (done, total) => {
+				setStatus(`Buscando rótulos dos itens... ${done}/${total}`);
+			});
+		}
+
+		allRows.forEach(r => {
+			r.paginaLabel = QID_RE.test(r.pagina) ? getLabel(r.pagina) : '';
+			r.qidsDestacadosLabels = r.qidsDestacados
+				? r.qidsDestacados.split(', ').map(q => `${q} (${getLabel(q) || '?'})`).join(', ')
+				: '';
+		});
+
 		setStatus(`Gerando planilha com ${allRows.length} contribuições...`);
 		exportToXlsx(allRows, qids.length > 0);
 		setStatus(`Concluído. ${allRows.length} contribuições exportadas.`);
@@ -171,8 +290,10 @@ function exportToXlsx(rows, hasQids) {
 		usuario: 'Usuário',
 		data: 'Data',
 		pagina: 'Página (QID)',
+		paginaLabel: 'Rótulo da página',
 		resumo: 'Resumo',
 		qidsDestacados: 'QIDs destacados',
+		qidsDestacadosLabels: 'QIDs destacados (rótulos)',
 		tamanho: 'Tamanho (bytes)',
 		link: 'Link'
 	};
@@ -181,8 +302,10 @@ function exportToXlsx(rows, hasQids) {
 		[headerMap.usuario]: r.usuario,
 		[headerMap.data]: r.data,
 		[headerMap.pagina]: r.pagina,
+		[headerMap.paginaLabel]: r.paginaLabel,
 		[headerMap.resumo]: r.resumo,
 		[headerMap.qidsDestacados]: r.qidsDestacados,
+		[headerMap.qidsDestacadosLabels]: r.qidsDestacadosLabels,
 		[headerMap.tamanho]: r.tamanho,
 		[headerMap.link]: r.link
 	});
