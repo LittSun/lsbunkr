@@ -2,17 +2,17 @@
 
 Site pessoal de [Little Sunshine](https://pt.wikipedia.org/wiki/User:Little_Sunshine), com ferramentas para editores da Wikipédia em português.
 
-🔗 [home.lsbunkr.org](https://home.lsbunkr.org) · 📦 [github.com/LittSun/lsbunkr](https://github.com/LittSun/lsbunkr)
+[home.lsbunkr.org](https://home.lsbunkr.org)
 
 ## Ferramentas
 
 | Ferramenta | Caminho | Descrição |
 |---|---|---|
-| **Mais+** | `/mais/` | Consulta contribuições no Wikidata por período, com destaque de QIDs/propriedades e exportação `.xlsx`. |
+| **Mais+** | `/mais/` | Ferramentas criadas em participação com o Projeto Mais+. |
 | **Userboxes** | `/ubx/` | Criador de userboxes, com cores, imagens do Commons e verificação de contraste WCAG. |
 | **TimeTools** | `/timetools/` | Conversor e calculadora de tempo (HH:MM:SS ↔ segundos). |
 
-Cada ferramenta é uma subpágina estática, compartilhando estilo e JS via `shared/`.
+Cada ferramenta é uma subpágina estática.
 
 ## Build
 
@@ -32,4 +32,4 @@ Exceções: logotipo (fonte BD Renaissance, sem licença clara) e materiais de t
 
 ## Contato
 
-Issues no [GitHub](https://github.com/LittSun/lsbunkr/issues) ou via [User:Little Sunshine](https://pt.wikipedia.org/wiki/User talk:Little_Sunshine).
+Issues no [GitHub](https://github.com/LittSun/lsbunkr/issues) ou via [User talk:Little Sunshine](https://pt.wikipedia.org/wiki/User_talk:Little_Sunshine).
