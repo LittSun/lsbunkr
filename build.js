@@ -124,7 +124,7 @@ async function build() {
         let content = fs.readFileSync(file, "utf8");
 
         if (extension === ".html") {
-            
+
             content = content
                 .replace(/\{\{\s*BUILD_VERSION_LINK\s*\}\}/g, versionLink)
                 .replace(/\{\{\s*BUILD_VERSION\s*\}\}/g, versionLabel)
