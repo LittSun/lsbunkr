@@ -27,7 +27,8 @@
 
         <div id="centre-panel-wrap">
             <ul class="tabs" id="tabby">
-                <li id="tablink-consulta" class="tab-btn active" data-tab="consulta">Consulta</li>
+                <li id="tablink-consulta" class="tab-btn active" data-tab="consulta">Wikidata</li>
+                <li id="tablink-wiki" class="tab-btn" data-tab="wiki">Wikipédia</li>
             </ul>
 
             <div id="centre-panel">
@@ -58,11 +59,53 @@
                     <div class="form-group">
                         <label class="field-label" for="qid-text">QIDs/propriedades a destacar (um por linha)</label>
                         <textarea id="qid-text" placeholder="Q12345&#10;P67890"></textarea>
+                        <label for="qid-preset-select">Conjunto predefinido:</label>
+                        <select id="qid-preset-select">
+                            <option value="">Nenhum</option>
+                        </select>
                     </div>
 
                     <button id="process-btn">Processar</button>
 
                     <div id="status" class="status-text"></div>
+
+                </div>
+
+                <div id="tab-wiki" class="tab-pane">
+
+                    <div class="form-group">
+                        <label class="field-label">Contas participantes (uma por linha)</label>
+                        <label for="csv-input-wiki" class="file-input-label" id="file-label-wiki">
+                            Escolher arquivo CSV com coluna <code>username</code>
+                        </label>
+                        <input type="file" id="csv-input-wiki" accept=".csv" />
+                        <textarea id="input-text-wiki"
+                            placeholder="Coloque as contas participantes aqui ou carregue um arquivo .csv acima"></textarea>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="field-label" for="date-start-wiki">Data inicial</label>
+                            <input type="date" id="date-start-wiki" />
+                        </div>
+                        <div class="form-group">
+                            <label class="field-label" for="date-end-wiki">Data final</label>
+                            <input type="date" id="date-end-wiki" />
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="field-label" for="article-text">Artigos a destacar (um por linha)</label>
+                        <textarea id="article-text" placeholder="Sanité Belair&#10;Henriette Saint-Marc"></textarea>
+                        <label for="article-preset-select">Conjunto predefinido:</label>
+                        <select id="article-preset-select">
+                            <option value="">Nenhum</option>
+                        </select>
+                    </div>
+
+                    <button id="process-btn-wiki">Processar</button>
+
+                    <div id="status-wiki" class="status-text"></div>
 
                 </div>
             </div>
@@ -92,13 +135,13 @@
     <script src="script.js"></script>
     <script>
         const start = new Date();
-
-        document.getElementById('date-start').valueAsDate = start;
-
         const end = new Date(start);
         end.setDate(end.getDate() + 6);
 
+        document.getElementById('date-start').valueAsDate = start;
         document.getElementById('date-end').valueAsDate = end;
+        document.getElementById('date-start-wiki').valueAsDate = start;
+        document.getElementById('date-end-wiki').valueAsDate = end;
     </script>
 </body>
 

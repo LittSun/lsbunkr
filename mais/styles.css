@@ -45,7 +45,7 @@
   margin: 0;
 }
 
-#about-panel p + p {
+#about-panel p+p {
   margin-top: .9rem;
 }
 
@@ -76,16 +76,17 @@
   margin-bottom: 0;
 }
 
-.field-label {
+.field-label,
+.form-group>label {
   font-family: var(--font);
   font-size: .75rem;
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: .05em;
   color: var(--muted);
 }
 
-input[type="date"] {
+input[type="date"],
+select {
   width: 100%;
   font-family: var(--font);
   font-size: 14px;
@@ -98,14 +99,36 @@ input[type="date"] {
   color-scheme: dark;
 }
 
-:root.light input[type="date"] {
+select {
+  padding-right: 2.25rem;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%238a8f98' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='5 7.5 10 12.5 15 7.5'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 14px;
+}
+
+:root.light input[type="date"],
+:root.light select {
   color-scheme: light;
 }
 
-input[type="date"]:focus {
+input[type="date"]:focus,
+select:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-dim);
+}
+
+select:hover {
+  border-color: var(--border);
+}
+
+select option {
+  background: var(--panel-2);
+  color: var(--text);
 }
 
 .status-text {

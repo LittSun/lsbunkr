@@ -22,11 +22,44 @@ document.getElementById('csv-input').addEventListener('change', function (e) {
 			const textarea = document.getElementById('input-text');
 			textarea.value = usernames.join('\n');
 			textarea.style.height = 'auto';
-			textarea.style.height = textarea.scrollHeight + 'px';
+			//textarea.style.height = textarea.scrollHeight + 'px';
 		},
 		error: function (err) {
 			console.error('Erro ao processar CSV:', err);
 			setStatus('Não foi possível processar o arquivo CSV.');
+		}
+	});
+});
+
+document.getElementById('csv-input-wiki').addEventListener('change', function (e) {
+	const file = e.target.files[0];
+	const label = document.getElementById('file-label-wiki');
+
+	if (!file) {
+		label.textContent = 'Escolher arquivo CSV com coluna \'username\'';
+		label.classList.remove('has-file');
+		return;
+	}
+
+	label.textContent = `✓ ${file.name}`;
+	label.classList.add('has-file');
+
+	Papa.parse(file, {
+		header: true,
+		skipEmptyLines: true,
+		complete: function (results) {
+			const usernames = results.data
+				.map(row => row.username)
+				.filter(Boolean);
+
+			const textarea = document.getElementById('input-text-wiki');
+			textarea.value = usernames.join('\n');
+			textarea.style.height = 'auto';
+			//textarea.style.height = textarea.scrollHeight + 'px';
+		},
+		error: function (err) {
+			console.error('Erro ao processar CSV:', err);
+			setStatusWiki('Não foi possível processar o arquivo CSV.');
 		}
 	});
 });
@@ -43,14 +76,20 @@ function setStatus(text) {
 	if (status) status.textContent = text;
 }
 
+function setStatusWiki(text) {
+	const status = document.getElementById('status-wiki');
+	if (status) status.textContent = text;
+}
+
 function toISODate(dateStr, endOfDay) {
 	if (!dateStr) return null;
 	return endOfDay ? `${dateStr}T23:59:59Z` : `${dateStr}T00:00:00Z`;
 }
 
 const WIKIDATA_API = 'https://www.wikidata.org/w/api.php';
+const WIKIPEDIA_API = 'https://pt.wikipedia.org/w/api.php';
 
-async function fetchUserContribs(username, ucstart, ucend, onProgress) {
+async function fetchUserContribs(apiUrl, username, ucstart, ucend, onProgress) {
 	let contribs = [];
 	let uccontinue = null;
 
@@ -61,7 +100,7 @@ async function fetchUserContribs(username, ucstart, ucend, onProgress) {
 			ucuser: username,
 			uclimit: '500',
 			ucdir: 'newer',
-			ucprop: 'ids|title|timestamp|comment|size',
+			ucprop: 'ids|title|timestamp|comment|size|sizediff|flags',
 			format: 'json',
 			origin: '*'
 		});
@@ -70,7 +109,7 @@ async function fetchUserContribs(username, ucstart, ucend, onProgress) {
 		if (ucend) params.set('ucend', ucend);
 		if (uccontinue) params.set('uccontinue', uccontinue);
 
-		const res = await fetch(`${WIKIDATA_API}?${params.toString()}`);
+		const res = await fetch(`${apiUrl}?${params.toString()}`);
 		if (!res.ok) throw new Error(`Erro HTTP ${res.status} para ${username}`);
 
 		const data = await res.json();
@@ -99,7 +138,23 @@ function findQids(text, qids) {
 	});
 }
 
-const QID_RE = /^Q\d+$/;
+function normalizeTitle(t) {
+	return (t || '').trim().toLowerCase().replace(/_/g, ' ');
+}
+
+function findArticles(contribTitle, comment, articles) {
+	const normTitle = normalizeTitle(contribTitle);
+	return articles.filter(article => {
+		const normArticle = normalizeTitle(article);
+		if (normTitle === normArticle) return true;
+		if (!comment) return false;
+		const escaped = normArticle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+		const re = new RegExp(`\\b${escaped}\\b`, 'i');
+		return re.test(comment);
+	});
+}
+
+const QID_RE = /^[PQ]\d+$/;
 const labelCache = new Map();
 
 function getLabel(qid) {
@@ -225,7 +280,7 @@ document.getElementById('process-btn').addEventListener('click', async function 
 
 			let contribs;
 			try {
-				contribs = await fetchUserContribs(username, ucstart, ucend, count => {
+				contribs = await fetchUserContribs(WIKIDATA_API, username, ucstart, ucend, count => {
 					setStatus(`Consultando ${username} (${i + 1}/${usernames.length})... ${count} edições encontradas`);
 				});
 			} catch (err) {
@@ -271,13 +326,82 @@ document.getElementById('process-btn').addEventListener('click', async function 
 		allRows.forEach(r => {
 			r.paginaLabel = QID_RE.test(r.pagina) ? getLabel(r.pagina) : '';
 			r.qidsDestacadosLabels = r.qidsDestacados
-				? r.qidsDestacados.split(', ').map(q => `${q} (${getLabel(q) || '?'})`).join(', ')
+				? r.qidsDestacados.split(', ').map(q => `${getLabel(q) || '?'}`).join(', ')
 				: '';
 		});
 
 		setStatus(`Gerando planilha com ${allRows.length} contribuições...`);
 		exportToXlsx(allRows, qids.length > 0);
 		setStatus(`Concluído. ${allRows.length} contribuições exportadas.`);
+
+	} finally {
+		btn.disabled = false;
+		btn.textContent = 'Processar';
+	}
+});
+
+document.getElementById('process-btn-wiki').addEventListener('click', async function () {
+	const usernames = parseLines(document.getElementById('input-text-wiki').value);
+	const articles = parseLines(document.getElementById('article-text').value);
+
+	const startDate = document.getElementById('date-start-wiki').value;
+	const endDate = document.getElementById('date-end-wiki').value;
+
+	if (usernames.length === 0) {
+		setStatusWiki('Adicione ao menos um usuário.');
+		return;
+	}
+
+	const ucstart = toISODate(startDate, false);
+	const ucend = toISODate(endDate, true);
+
+	const btn = document.getElementById('process-btn-wiki');
+	btn.disabled = true;
+	btn.textContent = 'Processando...';
+
+	const allRows = [];
+
+	try {
+		for (let i = 0; i < usernames.length; i++) {
+			const username = usernames[i];
+			setStatusWiki(`Consultando ${username} (${i + 1}/${usernames.length})...`);
+
+			let contribs;
+			try {
+				contribs = await fetchUserContribs(WIKIPEDIA_API, username, ucstart, ucend, count => {
+					setStatusWiki(`Consultando ${username} (${i + 1}/${usernames.length})... ${count} edições encontradas`);
+				});
+			} catch (err) {
+				console.error(err);
+				setStatusWiki(`Erro ao consultar ${username}, pulando...`);
+				continue;
+			}
+
+			for (const c of contribs) {
+				const matchedArticles = articles.length ? findArticles(c.title, c.comment, articles) : [];
+
+				allRows.push({
+					usuario: username,
+					data: c.timestamp,
+					pagina: c.title,
+					resumo: c.comment || '',
+					artigosDestacados: matchedArticles.join(', '),
+					tamanho: c.size,
+					diferenca: c.sizediff,
+					criacao: c.new !== undefined ? 'Sim' : 'Não',
+					link: `https://pt.wikipedia.org/wiki/${encodeURIComponent(c.title)}?diff=${c.revid}`
+				});
+			}
+		}
+
+		if (allRows.length === 0) {
+			setStatusWiki('Nenhuma contribuição encontrada no período.');
+			return;
+		}
+
+		setStatusWiki(`Gerando planilha com ${allRows.length} contribuições...`);
+		exportToXlsxWiki(allRows, articles.length > 0);
+		setStatusWiki(`Concluído. ${allRows.length} contribuições exportadas.`);
 
 	} finally {
 		btn.disabled = false;
@@ -326,6 +450,47 @@ function exportToXlsx(rows, hasQids) {
 	XLSX.writeFile(wb, `contribs-wikidata-${now}.xlsx`);
 }
 
+function exportToXlsxWiki(rows, hasArticles) {
+	const headerMap = {
+		usuario: 'Usuário',
+		data: 'Data',
+		pagina: 'Página',
+		resumo: 'Resumo',
+		artigosDestacados: 'Artigos destacados',
+		tamanho: 'Tamanho (bytes)',
+		diferenca: 'Diferença (bytes)',
+		criacao: 'Página nova?',
+		link: 'Link'
+	};
+
+	const toSheetRow = r => ({
+		[headerMap.usuario]: r.usuario,
+		[headerMap.data]: r.data,
+		[headerMap.pagina]: r.pagina,
+		[headerMap.resumo]: r.resumo,
+		[headerMap.artigosDestacados]: r.artigosDestacados,
+		[headerMap.tamanho]: r.tamanho,
+		[headerMap.diferenca]: r.diferenca,
+		[headerMap.criacao]: r.criacao,
+		[headerMap.link]: r.link
+	});
+
+	const wb = XLSX.utils.book_new();
+	const wsAll = XLSX.utils.json_to_sheet(rows.map(toSheetRow));
+	XLSX.utils.book_append_sheet(wb, wsAll, 'Todas as contribuições');
+
+	if (hasArticles) {
+		const highlighted = rows.filter(r => r.artigosDestacados);
+		if (highlighted.length > 0) {
+			const wsHighlighted = XLSX.utils.json_to_sheet(highlighted.map(toSheetRow));
+			XLSX.utils.book_append_sheet(wb, wsHighlighted, 'Com artigos destacados');
+		}
+	}
+
+	const now = new Date().toISOString().slice(0, 10);
+	XLSX.writeFile(wb, `contribs-wikipedia-${now}.xlsx`);
+}
+
 function switchTab(tabname) {
 	document.querySelectorAll('.tab-pane').forEach(function (pane) {
 		pane.style.display = 'none';
@@ -350,4 +515,67 @@ document.addEventListener('DOMContentLoaded', function () {
 			switchTab(btn.dataset.tab);
 		});
 	});
+});
+
+const QID_PRESETS_URL = 'id-presets.json';
+const ARTICLE_PRESETS_URL = 'article-presets.json';
+
+async function loadPresets(url, selectId, onError) {
+	const select = document.getElementById(selectId);
+	if (!select) return;
+
+	try {
+		const res = await fetch(url);
+		if (!res.ok) throw new Error(`Erro HTTP ${res.status}`);
+		const data = await res.json();
+
+		(data.eventos || []).forEach(evento => {
+			const opt = document.createElement('option');
+			opt.value = evento.id;
+			opt.textContent = evento.nome;
+			opt.dataset.itens = JSON.stringify(evento.qids || evento.artigos || []);
+			select.appendChild(opt);
+		});
+	} catch (err) {
+		console.error(`Erro ao carregar conjuntos predefinidos (${url}):`, err);
+		if (onError) onError();
+	}
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+	loadPresets(QID_PRESETS_URL, 'qid-preset-select', () => {
+		setStatus('Não foi possível carregar os conjuntos predefinidos.');
+	});
+
+	loadPresets(ARTICLE_PRESETS_URL, 'article-preset-select', () => {
+		setStatusWiki('Não foi possível carregar os conjuntos predefinidos.');
+	});
+
+	const qidSelect = document.getElementById('qid-preset-select');
+	if (qidSelect) {
+		qidSelect.addEventListener('change', function () {
+			const opt = qidSelect.selectedOptions[0];
+			const textarea = document.getElementById('qid-text');
+
+			if (!opt || !opt.dataset.itens) return;
+
+			const itens = JSON.parse(opt.dataset.itens);
+			textarea.value = itens.join('\n');
+			setStatus(`Conjunto "${opt.textContent}" aplicado (${itens.length} QIDs/PIDs).`);
+		});
+	}
+
+	const articleSelect = document.getElementById('article-preset-select');
+	if (articleSelect) {
+		articleSelect.addEventListener('change', function () {
+			const opt = articleSelect.selectedOptions[0];
+			const textarea = document.getElementById('article-text');
+
+			if (!opt || !opt.dataset.itens) return;
+
+			const itens = JSON.parse(opt.dataset.itens);
+			textarea.value = itens.join('\n');
+			setStatusWiki(`Conjunto "${opt.textContent}" aplicado (${itens.length} artigos).`);
+		});
+	}
 });
