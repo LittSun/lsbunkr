@@ -22,7 +22,7 @@ document.getElementById('csv-input').addEventListener('change', function (e) {
 			const textarea = document.getElementById('input-text');
 			textarea.value = usernames.join('\n');
 			textarea.style.height = 'auto';
-			//textarea.style.height = textarea.scrollHeight + 'px';
+
 		},
 		error: function (err) {
 			console.error('Erro ao processar CSV:', err);
@@ -55,7 +55,7 @@ document.getElementById('csv-input-wiki').addEventListener('change', function (e
 			const textarea = document.getElementById('input-text-wiki');
 			textarea.value = usernames.join('\n');
 			textarea.style.height = 'auto';
-			//textarea.style.height = textarea.scrollHeight + 'px';
+
 		},
 		error: function (err) {
 			console.error('Erro ao processar CSV:', err);
@@ -301,12 +301,16 @@ document.getElementById('process-btn').addEventListener('click', async function 
 			for (const c of contribs) {
 				const matchedQids = qids.length ? findQids(c.title, c.comment, qids) : [];
 
+				const matchedQOnly = matchedQids.filter(q => q.startsWith('Q'));
+				const matchedPOnly = matchedQids.filter(q => q.startsWith('P'));
+
 				allRows.push({
 					usuario: username,
 					data: c.timestamp,
 					pagina: c.title,
 					resumo: c.comment || '',
-					qidsDestacados: matchedQids.join(', '),
+					qidsDestacados: matchedQOnly.join(', '),
+					pidsDestacados: matchedPOnly.join(', '),
 					tamanho: c.size,
 					link: `https://www.wikidata.org/wiki/${encodeURIComponent(c.title)}?diff=${c.revid}`
 				});
@@ -324,6 +328,9 @@ document.getElementById('process-btn').addEventListener('click', async function 
 			if (r.qidsDestacados) {
 				r.qidsDestacados.split(', ').forEach(q => q && qidsToLookup.add(q));
 			}
+			if (r.pidsDestacados) {
+				r.pidsDestacados.split(', ').forEach(p => p && qidsToLookup.add(p));
+			}
 		});
 
 		if (qidsToLookup.size) {
@@ -337,10 +344,17 @@ document.getElementById('process-btn').addEventListener('click', async function 
 			r.qidsDestacadosLabels = r.qidsDestacados
 				? r.qidsDestacados.split(', ').map(q => `${getLabel(q) || '?'}`).join(', ')
 				: '';
+			r.pidsDestacadosLabels = r.pidsDestacados
+				? r.pidsDestacados.split(', ').map(p => `${getLabel(p) || '?'}`).join(', ')
+				: '';
 		});
 
 		setStatus(`Gerando planilha com ${allRows.length} contribuições...`);
-		exportToXlsx(allRows, qids.length > 0);
+		exportToXlsx(
+			allRows,
+			qids.some(q => q.startsWith('Q')),
+			qids.some(q => q.startsWith('P'))
+		);
 		setStatus(`Concluído. ${allRows.length} contribuições exportadas.`);
 
 	} finally {
@@ -418,7 +432,7 @@ document.getElementById('process-btn-wiki').addEventListener('click', async func
 	}
 });
 
-function exportToXlsx(rows, hasQids) {
+function exportToXlsx(rows, hasQids, hasPids) {
 	const headerMap = {
 		usuario: 'Usuário',
 		data: 'Data',
@@ -427,6 +441,8 @@ function exportToXlsx(rows, hasQids) {
 		resumo: 'Resumo',
 		qidsDestacados: 'QIDs destacados',
 		qidsDestacadosLabels: 'QIDs destacados (rótulos)',
+		pidsDestacados: 'PIDs destacados',
+		pidsDestacadosLabels: 'PIDs destacados (rótulos)',
 		tamanho: 'Tamanho (bytes)',
 		link: 'Link'
 	};
@@ -439,6 +455,8 @@ function exportToXlsx(rows, hasQids) {
 		[headerMap.resumo]: r.resumo,
 		[headerMap.qidsDestacados]: r.qidsDestacados,
 		[headerMap.qidsDestacadosLabels]: r.qidsDestacadosLabels,
+		[headerMap.pidsDestacados]: r.pidsDestacados,
+		[headerMap.pidsDestacadosLabels]: r.pidsDestacadosLabels,
 		[headerMap.tamanho]: r.tamanho,
 		[headerMap.link]: r.link
 	});
@@ -448,10 +466,18 @@ function exportToXlsx(rows, hasQids) {
 	XLSX.utils.book_append_sheet(wb, wsAll, 'Todas as contribuições');
 
 	if (hasQids) {
-		const highlighted = rows.filter(r => r.qidsDestacados);
-		if (highlighted.length > 0) {
-			const wsHighlighted = XLSX.utils.json_to_sheet(highlighted.map(toSheetRow));
-			XLSX.utils.book_append_sheet(wb, wsHighlighted, 'Com QIDs destacados');
+		const highlightedQ = rows.filter(r => r.qidsDestacados);
+		if (highlightedQ.length > 0) {
+			const wsQ = XLSX.utils.json_to_sheet(highlightedQ.map(toSheetRow));
+			XLSX.utils.book_append_sheet(wb, wsQ, 'Com QIDs destacados');
+		}
+	}
+
+	if (hasPids) {
+		const highlightedP = rows.filter(r => r.pidsDestacados);
+		if (highlightedP.length > 0) {
+			const wsP = XLSX.utils.json_to_sheet(highlightedP.map(toSheetRow));
+			XLSX.utils.book_append_sheet(wb, wsP, 'Com PIDs destacados');
 		}
 	}
 
