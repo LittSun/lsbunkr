@@ -130,12 +130,21 @@ async function fetchUserContribs(apiUrl, username, ucstart, ucend, onProgress) {
 	return contribs;
 }
 
-function findQids(text, qids) {
-	if (!text) return [];
-	return qids.filter(qid => {
-		const re = new RegExp(`\\b${qid}\\b`, 'i');
-		return re.test(text);
+function findQids(title, comment, qids) {
+	const matches = new Set();
+
+	qids.forEach(qid => {
+		if (title && title.toUpperCase() === qid) {
+			matches.add(qid);
+			return;
+		}
+		if (comment) {
+			const re = new RegExp(`\\b${qid}\\b`, 'i');
+			if (re.test(comment)) matches.add(qid);
+		}
 	});
+
+	return [...matches];
 }
 
 function normalizeTitle(t) {
@@ -290,7 +299,7 @@ document.getElementById('process-btn').addEventListener('click', async function 
 			}
 
 			for (const c of contribs) {
-				const matchedQids = qids.length ? findQids(c.comment, qids) : [];
+				const matchedQids = qids.length ? findQids(c.title, c.comment, qids) : [];
 
 				allRows.push({
 					usuario: username,
@@ -517,39 +526,49 @@ document.addEventListener('DOMContentLoaded', function () {
 	});
 });
 
-const QID_PRESETS_URL = 'id-presets.json';
-const ARTICLE_PRESETS_URL = 'article-presets.json';
+const PRESETS_URL = 'presets.json';
+let presetsCache = null;
 
-async function loadPresets(url, selectId, onError) {
-	const select = document.getElementById(selectId);
-	if (!select) return;
+async function fetchPresets() {
+	if (presetsCache) return presetsCache;
 
-	try {
-		const res = await fetch(url);
-		if (!res.ok) throw new Error(`Erro HTTP ${res.status}`);
-		const data = await res.json();
+	const res = await fetch(PRESETS_URL);
+	if (!res.ok) throw new Error(`Erro HTTP ${res.status}`);
+	const data = await res.json();
+	presetsCache = data.eventos || [];
+	return presetsCache;
+}
 
-		(data.eventos || []).forEach(evento => {
+function populatePresetSelect(select, eventos, field) {
+	eventos
+		.filter(evento => Array.isArray(evento[field]) && evento[field].length)
+		.forEach(evento => {
 			const opt = document.createElement('option');
 			opt.value = evento.id;
 			opt.textContent = evento.nome;
-			opt.dataset.itens = JSON.stringify(evento.qids || evento.artigos || []);
+			opt.dataset.itens = JSON.stringify(evento[field]);
 			select.appendChild(opt);
 		});
+}
+
+async function loadPresets() {
+	const qidSelect = document.getElementById('qid-preset-select');
+	const articleSelect = document.getElementById('article-preset-select');
+
+	try {
+		const eventos = await fetchPresets();
+
+		if (qidSelect) populatePresetSelect(qidSelect, eventos, 'qids');
+		if (articleSelect) populatePresetSelect(articleSelect, eventos, 'artigos');
 	} catch (err) {
-		console.error(`Erro ao carregar conjuntos predefinidos (${url}):`, err);
-		if (onError) onError();
+		console.error(`Erro ao carregar conjuntos predefinidos (${PRESETS_URL}):`, err);
+		setStatus('Não foi possível carregar os conjuntos predefinidos.');
+		setStatusWiki('Não foi possível carregar os conjuntos predefinidos.');
 	}
 }
 
 document.addEventListener('DOMContentLoaded', function () {
-	loadPresets(QID_PRESETS_URL, 'qid-preset-select', () => {
-		setStatus('Não foi possível carregar os conjuntos predefinidos.');
-	});
-
-	loadPresets(ARTICLE_PRESETS_URL, 'article-preset-select', () => {
-		setStatusWiki('Não foi possível carregar os conjuntos predefinidos.');
-	});
+	loadPresets();
 
 	const qidSelect = document.getElementById('qid-preset-select');
 	if (qidSelect) {
