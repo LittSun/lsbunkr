@@ -261,6 +261,9 @@ async function fetchLabelsForQids(qids, onProgress) {
 	return labelCache;
 }
 
+let pagepileQids = [];
+let pagepileArticles = [];
+
 document.getElementById('process-btn').addEventListener('click', async function () {
 	const usernames = parseLines(document.getElementById('input-text').value);
 	const qids = parseLines(document.getElementById('qid-text').value).map(q => q.toUpperCase());
@@ -332,6 +335,9 @@ document.getElementById('process-btn').addEventListener('click', async function 
 				r.pidsDestacados.split(', ').forEach(p => p && qidsToLookup.add(p));
 			}
 		});
+		if (pagepileQids.length) {
+			pagepileQids.forEach(q => qidsToLookup.add(q));
+		}
 
 		if (qidsToLookup.size) {
 			await fetchLabelsForQids([...qidsToLookup], (done, total) => {
@@ -353,7 +359,8 @@ document.getElementById('process-btn').addEventListener('click', async function 
 		exportToXlsx(
 			allRows,
 			qids.some(q => q.startsWith('Q')),
-			qids.some(q => q.startsWith('P'))
+			qids.some(q => q.startsWith('P')),
+			pagepileQids
 		);
 		setStatus(`Concluído. ${allRows.length} contribuições exportadas.`);
 
@@ -423,7 +430,7 @@ document.getElementById('process-btn-wiki').addEventListener('click', async func
 		}
 
 		setStatusWiki(`Gerando planilha com ${allRows.length} contribuições...`);
-		exportToXlsxWiki(allRows, articles.length > 0);
+		exportToXlsxWiki(allRows, articles.length > 0, pagepileArticles);
 		setStatusWiki(`Concluído. ${allRows.length} contribuições exportadas.`);
 
 	} finally {
@@ -432,7 +439,7 @@ document.getElementById('process-btn-wiki').addEventListener('click', async func
 	}
 });
 
-function exportToXlsx(rows, hasQids, hasPids) {
+function exportToXlsx(rows, hasQids, hasPids, pagepileQidsList) {
 	const headerMap = {
 		usuario: 'Usuário',
 		data: 'Data',
@@ -444,8 +451,12 @@ function exportToXlsx(rows, hasQids, hasPids) {
 		pidsDestacados: 'PIDs destacados',
 		pidsDestacadosLabels: 'PIDs destacados (rótulos)',
 		tamanho: 'Tamanho (bytes)',
+		pagepile: 'PagePile',
 		link: 'Link'
 	};
+
+	const pagepileSet = new Set((pagepileQidsList || []).map(q => q.toUpperCase()));
+	const isFromPagePile = r => pagepileSet.has((r.pagina || '').toUpperCase());
 
 	const toSheetRow = r => ({
 		[headerMap.usuario]: r.usuario,
@@ -458,6 +469,7 @@ function exportToXlsx(rows, hasQids, hasPids) {
 		[headerMap.pidsDestacados]: r.pidsDestacados,
 		[headerMap.pidsDestacadosLabels]: r.pidsDestacadosLabels,
 		[headerMap.tamanho]: r.tamanho,
+		[headerMap.pagepile]: isFromPagePile(r) ? 'Sim' : 'Não',
 		[headerMap.link]: r.link
 	});
 
@@ -481,11 +493,19 @@ function exportToXlsx(rows, hasQids, hasPids) {
 		}
 	}
 
+	if (pagepileQidsList && pagepileQidsList.length > 0) {
+		const pagepileRows = rows.filter(isFromPagePile);
+		if (pagepileRows.length > 0) {
+			const wsPagePile = XLSX.utils.json_to_sheet(pagepileRows.map(toSheetRow));
+			XLSX.utils.book_append_sheet(wb, wsPagePile, 'Itens do PagePile');
+		}
+	}
+
 	const now = new Date().toISOString().slice(0, 10);
 	XLSX.writeFile(wb, `contribs-wikidata-${now}.xlsx`);
 }
 
-function exportToXlsxWiki(rows, hasArticles) {
+function exportToXlsxWiki(rows, hasArticles, pagepileArticlesList) {
 	const headerMap = {
 		usuario: 'Usuário',
 		data: 'Data',
@@ -495,8 +515,12 @@ function exportToXlsxWiki(rows, hasArticles) {
 		tamanho: 'Tamanho (bytes)',
 		diferenca: 'Diferença (bytes)',
 		criacao: 'Página nova?',
+		pagepile: 'PagePile',
 		link: 'Link'
 	};
+
+	const normalizedSet = new Set((pagepileArticlesList || []).map(normalizeTitle));
+	const isFromPagePile = r => normalizedSet.has(normalizeTitle(r.pagina));
 
 	const toSheetRow = r => ({
 		[headerMap.usuario]: r.usuario,
@@ -507,6 +531,7 @@ function exportToXlsxWiki(rows, hasArticles) {
 		[headerMap.tamanho]: r.tamanho,
 		[headerMap.diferenca]: r.diferenca,
 		[headerMap.criacao]: r.criacao,
+		[headerMap.pagepile]: isFromPagePile(r) ? 'Sim' : 'Não',
 		[headerMap.link]: r.link
 	});
 
@@ -519,6 +544,14 @@ function exportToXlsxWiki(rows, hasArticles) {
 		if (highlighted.length > 0) {
 			const wsHighlighted = XLSX.utils.json_to_sheet(highlighted.map(toSheetRow));
 			XLSX.utils.book_append_sheet(wb, wsHighlighted, 'Com artigos destacados');
+		}
+	}
+
+	if (pagepileArticlesList && pagepileArticlesList.length > 0) {
+		const pagepileRows = rows.filter(isFromPagePile);
+		if (pagepileRows.length > 0) {
+			const wsPagePile = XLSX.utils.json_to_sheet(pagepileRows.map(toSheetRow));
+			XLSX.utils.book_append_sheet(wb, wsPagePile, 'Itens do PagePile');
 		}
 	}
 
@@ -621,6 +654,120 @@ document.addEventListener('DOMContentLoaded', function () {
 			const itens = JSON.parse(opt.dataset.itens);
 			textarea.value = itens.join('\n');
 			setStatusWiki(`Conjunto "${opt.textContent}" aplicado (${itens.length} artigos).`);
+		});
+	}
+});
+
+const PAGEPILE_API = 'https://pagepile.toolforge.org/api.php';
+
+async function fetchPagePile(id) {
+	const params = new URLSearchParams({
+		id: id,
+		action: 'get_data',
+		doit: '1',
+		format: 'json'
+	});
+
+	const res = await fetch(`${PAGEPILE_API}?${params.toString()}`);
+	if (!res.ok) throw new Error(`Erro HTTP ${res.status}`);
+
+	const data = await res.json();
+	if (!data || !Array.isArray(data.pages)) {
+		throw new Error('Resposta inválida do PagePile.');
+	}
+
+	return data;
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+
+	const pagepileBtn = document.getElementById('pagepile-load-btn');
+	if (pagepileBtn) {
+		pagepileBtn.addEventListener('click', async function () {
+			const idInput = document.getElementById('pagepile-id');
+			const id = idInput ? idInput.value.trim() : '';
+
+			if (!id) {
+				setStatus('Informe o ID do PagePile.');
+				return;
+			}
+
+			pagepileBtn.disabled = true;
+			const originalText = pagepileBtn.textContent;
+			pagepileBtn.textContent = 'Carregando...';
+			setStatus(`Buscando PagePile #${id}...`);
+
+			try {
+				const data = await fetchPagePile(id);
+
+				if (data.wiki && data.wiki !== 'wikidatawiki') {
+					setStatus(`Aviso: o PagePile #${id} é do wiki "${data.wiki}", não do Wikidata. Os itens podem não ser QIDs/PIDs válidos.`);
+				}
+
+				const items = data.pages.filter(p => QID_RE.test(p));
+
+				if (items.length === 0) {
+					pagepileQids = [];
+					setStatus(`Nenhum QID/PID válido encontrado no PagePile #${id}.`);
+					return;
+				}
+
+				pagepileQids = items;
+
+				const ignored = data.pages.length - items.length;
+				setStatus(
+					ignored > 0
+						? `PagePile #${id} carregado: ${items.length} QIDs/PIDs (${ignored} item(ns) ignorado(s) por não estar no formato Q/P). Eles gerarão uma aba própria na planilha final.`
+						: `PagePile #${id} carregado: ${items.length} QIDs/PIDs. Eles gerarão uma aba própria na planilha final.`
+				);
+			} catch (err) {
+				console.error('Erro ao buscar PagePile:', err);
+				setStatus(`Erro ao buscar PagePile #${id}.`);
+			} finally {
+				pagepileBtn.disabled = false;
+				pagepileBtn.textContent = originalText;
+			}
+		});
+	}
+
+	const pagepileBtnWiki = document.getElementById('pagepile-load-btn-wiki');
+	if (pagepileBtnWiki) {
+		pagepileBtnWiki.addEventListener('click', async function () {
+			const idInput = document.getElementById('pagepile-id-wiki');
+			const id = idInput ? idInput.value.trim() : '';
+
+			if (!id) {
+				setStatusWiki('Informe o ID do PagePile.');
+				return;
+			}
+
+			pagepileBtnWiki.disabled = true;
+			const originalText = pagepileBtnWiki.textContent;
+			pagepileBtnWiki.textContent = 'Carregando...';
+			setStatusWiki(`Buscando PagePile #${id}...`);
+
+			try {
+				const data = await fetchPagePile(id);
+
+				if (data.wiki && data.wiki !== 'ptwiki') {
+					setStatusWiki(`Aviso: o PagePile #${id} é do wiki "${data.wiki}", não da Wikipédia em português. Os títulos podem não corresponder.`);
+				}
+
+				if (data.pages.length === 0) {
+					pagepileArticles = [];
+					setStatusWiki(`Nenhum título encontrado no PagePile #${id}.`);
+					return;
+				}
+
+				pagepileArticles = data.pages;
+				setStatusWiki(`PagePile #${id} carregado: ${data.pages.length} artigos. Eles gerarão uma aba própria na planilha final.`);
+			} catch (err) {
+				console.error('Erro ao buscar PagePile:', err);
+				setStatusWiki(`Erro ao buscar PagePile #${id}.`);
+			} finally {
+				pagepileBtnWiki.disabled = false;
+				pagepileBtnWiki.textContent = originalText;
+			}
 		});
 	}
 });
