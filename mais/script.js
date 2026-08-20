@@ -511,8 +511,8 @@ function exportToXlsx(rows, hasQids, hasPids, pagepileQidsList) {
 		[headerMap.qValue]: r.qValue,
 		[headerMap.link]: r.link,
 		[headerMap.considerada]: '',
-		[headerMap.geralHomenageada]: '',
-		[headerMap.declaracao]: ''
+		[headerMap.geralHomenageada]: r.qidsDestacados ? 'Homenageada' : '',
+		[headerMap.declaracao]: r.pidsDestacados ? 'Selecionada' : ''
 	});
 
 	const wb = XLSX.utils.book_new();
