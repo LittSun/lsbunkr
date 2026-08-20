@@ -100,7 +100,8 @@ async function fetchUserContribs(apiUrl, username, ucstart, ucend, onProgress) {
 			ucuser: username,
 			uclimit: '500',
 			ucdir: 'newer',
-			ucprop: 'ids|title|timestamp|comment|size|sizediff|flags',
+			ucprop: 'ids|title|timestamp|comment|parsedcomment|size|sizediff|flags',
+			uselang: 'pt-br',
 			format: 'json',
 			origin: '*'
 		});
@@ -166,18 +167,28 @@ function findArticles(contribTitle, comment, articles) {
 const QID_RE = /^[PQ]\d+$/;
 const labelCache = new Map();
 
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTH_NAMES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 function formatWikiDate(timestamp) {
 	const datePart = (timestamp || '').split('T')[0];
 	const [year, month, day] = datePart.split('-').map(Number);
 	if (!year || !month || !day) return '';
-	return `${day} ${MONTH_NAMES[month - 1]} ${year}`;
+	return `${day} de ${MONTH_NAMES[month - 1]} de ${year}`;
 }
 
 function formatWikiTime(timestamp) {
 	const timePart = (timestamp || '').split('T')[1] || '';
 	return timePart.slice(0, 5);
+}
+
+function parsedCommentToText(html) {
+	if (!html) return '';
+	const doc = new DOMParser().parseFromString(html, 'text/html');
+	return (doc.body.textContent || '').trim();
+}
+
+function getReadableComment(c) {
+	return parsedCommentToText(c.parsedcomment) || c.comment || '';
 }
 
 function extractTipoEdicao(comment) {
@@ -334,7 +345,7 @@ document.getElementById('process-btn').addEventListener('click', async function 
 					usuario: username,
 					timestamp: c.timestamp,
 					pagina: c.title,
-					resumo: c.comment || '',
+					resumo: getReadableComment(c),
 					sizediff: c.sizediff,
 					qidsDestacados: matchedQOnly.join(', '),
 					pidsDestacados: matchedPOnly.join(', '),
