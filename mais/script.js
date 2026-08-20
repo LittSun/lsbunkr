@@ -350,7 +350,7 @@ document.getElementById('process-btn').addEventListener('click', async function 
 					qidsDestacados: matchedQOnly.join(', '),
 					pidsDestacados: matchedPOnly.join(', '),
 					tamanho: c.size,
-					link: `https://www.wikidata.org/wiki/${encodeURIComponent(c.title)}`
+					link: `https://www.wikidata.org/wiki/${encodeURIComponent(c.title)}?diff=${c.revid}`
 				});
 			}
 		}
@@ -488,6 +488,28 @@ document.getElementById('process-btn-wiki').addEventListener('click', async func
 	}
 });
 
+function addHyperlinks(ws, headerName) {
+	if (!ws['!ref']) return;
+	const range = XLSX.utils.decode_range(ws['!ref']);
+
+	let colIndex = -1;
+	for (let c = range.s.c; c <= range.e.c; c++) {
+		const headerCell = ws[XLSX.utils.encode_cell({ r: 0, c })];
+		if (headerCell && headerCell.v === headerName) {
+			colIndex = c;
+			break;
+		}
+	}
+	if (colIndex === -1) return;
+
+	for (let r = range.s.r + 1; r <= range.e.r; r++) {
+		const cell = ws[XLSX.utils.encode_cell({ r, c: colIndex })];
+		if (cell && cell.v) {
+			cell.l = { Target: cell.v };
+		}
+	}
+}
+
 function exportToXlsx(rows, hasQids, hasPids, pagepileQidsList) {
 	const headerMap = {
 		parcial: 'Parcial',
@@ -528,12 +550,14 @@ function exportToXlsx(rows, hasQids, hasPids, pagepileQidsList) {
 
 	const wb = XLSX.utils.book_new();
 	const wsAll = XLSX.utils.json_to_sheet(rows.map(toSheetRow));
+	addHyperlinks(wsAll, headerMap.link);
 	XLSX.utils.book_append_sheet(wb, wsAll, 'Todas as contribuições');
 
 	if (hasQids) {
 		const highlightedQ = rows.filter(r => r.qidsDestacados);
 		if (highlightedQ.length > 0) {
 			const wsQ = XLSX.utils.json_to_sheet(highlightedQ.map(toSheetRow));
+			addHyperlinks(wsQ, headerMap.link);
 			XLSX.utils.book_append_sheet(wb, wsQ, 'Com QIDs destacados');
 		}
 	}
@@ -542,6 +566,7 @@ function exportToXlsx(rows, hasQids, hasPids, pagepileQidsList) {
 		const highlightedP = rows.filter(r => r.pidsDestacados);
 		if (highlightedP.length > 0) {
 			const wsP = XLSX.utils.json_to_sheet(highlightedP.map(toSheetRow));
+			addHyperlinks(wsP, headerMap.link);
 			XLSX.utils.book_append_sheet(wb, wsP, 'Com PIDs destacados');
 		}
 	}
@@ -550,6 +575,7 @@ function exportToXlsx(rows, hasQids, hasPids, pagepileQidsList) {
 		const pagepileRows = rows.filter(isFromPagePile);
 		if (pagepileRows.length > 0) {
 			const wsPagePile = XLSX.utils.json_to_sheet(pagepileRows.map(toSheetRow));
+			addHyperlinks(wsPagePile, headerMap.link);
 			XLSX.utils.book_append_sheet(wb, wsPagePile, 'Itens do PagePile');
 		}
 	}
