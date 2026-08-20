@@ -166,6 +166,27 @@ function findArticles(contribTitle, comment, articles) {
 const QID_RE = /^[PQ]\d+$/;
 const labelCache = new Map();
 
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+function formatWikiDate(timestamp) {
+	const datePart = (timestamp || '').split('T')[0];
+	const [year, month, day] = datePart.split('-').map(Number);
+	if (!year || !month || !day) return '';
+	return `${day} ${MONTH_NAMES[month - 1]} ${year}`;
+}
+
+function formatWikiTime(timestamp) {
+	const timePart = (timestamp || '').split('T')[1] || '';
+	return timePart.slice(0, 5);
+}
+
+function extractTipoEdicao(comment) {
+	if (!comment) return '';
+	const idx = comment.indexOf(':');
+	const tipo = idx === -1 ? comment : comment.slice(0, idx);
+	return `‎${tipo}`;
+}
+
 function getLabel(qid) {
 	return labelCache.get(qid) || '';
 }
@@ -267,6 +288,7 @@ let pagepileArticles = [];
 document.getElementById('process-btn').addEventListener('click', async function () {
 	const usernames = parseLines(document.getElementById('input-text').value);
 	const qids = parseLines(document.getElementById('qid-text').value).map(q => q.toUpperCase());
+	const parcial = document.getElementById('parcial-text').value.trim();
 
 	const startDate = document.getElementById('date-start').value;
 	const endDate = document.getElementById('date-end').value;
@@ -308,14 +330,16 @@ document.getElementById('process-btn').addEventListener('click', async function 
 				const matchedPOnly = matchedQids.filter(q => q.startsWith('P'));
 
 				allRows.push({
+					parcial: parcial,
 					usuario: username,
-					data: c.timestamp,
+					timestamp: c.timestamp,
 					pagina: c.title,
 					resumo: c.comment || '',
+					sizediff: c.sizediff,
 					qidsDestacados: matchedQOnly.join(', '),
 					pidsDestacados: matchedPOnly.join(', '),
 					tamanho: c.size,
-					link: `https://www.wikidata.org/wiki/${encodeURIComponent(c.title)}?diff=${c.revid}`
+					link: `https://www.wikidata.org/wiki/${encodeURIComponent(c.title)}`
 				});
 			}
 		}
@@ -353,6 +377,20 @@ document.getElementById('process-btn').addEventListener('click', async function 
 			r.pidsDestacadosLabels = r.pidsDestacados
 				? r.pidsDestacados.split(', ').map(p => `${getLabel(p) || '?'}`).join(', ')
 				: '';
+
+			const pageDisplay = r.paginaLabel ? `${r.paginaLabel} (${r.pagina})` : r.pagina;
+			const time = formatWikiTime(r.timestamp);
+			const date = formatWikiDate(r.timestamp);
+			const sign = r.sizediff >= 0 ? '+' : '';
+			const markedComment = r.resumo ? `‎${r.resumo}` : '';
+
+			r.dadoCompleto = `${time}${time}, ${date}diff hist ${sign}${r.sizediff} ${pageDisplay}${markedComment}`;
+			r.descricaoEdicao = markedComment;
+			r.tipoEdicao = extractTipoEdicao(r.resumo);
+			r.positivo = r.sizediff > 0 ? r.sizediff : '';
+			r.negativo = r.sizediff < 0 ? r.sizediff : '';
+			r.data = date;
+			r.qValue = r.pagina;
 		});
 
 		setStatus(`Gerando planilha com ${allRows.length} contribuições...`);
@@ -441,36 +479,40 @@ document.getElementById('process-btn-wiki').addEventListener('click', async func
 
 function exportToXlsx(rows, hasQids, hasPids, pagepileQidsList) {
 	const headerMap = {
-		usuario: 'Usuário',
+		parcial: 'Parcial',
+		usuario: 'Nome de usuário',
+		dadoCompleto: 'Dado completo',
+		descricaoEdicao: 'Descrição da edição',
+		bytes: 'bytes',
+		positivo: 'Positivo',
+		negativo: 'Negativo',
+		tipoEdicao: 'Tipo de edição',
 		data: 'Data',
-		pagina: 'Página (QID)',
-		paginaLabel: 'Rótulo da página',
-		resumo: 'Resumo',
-		qidsDestacados: 'QIDs destacados',
-		qidsDestacadosLabels: 'QIDs destacados (rótulos)',
-		pidsDestacados: 'PIDs destacados',
-		pidsDestacadosLabels: 'PIDs destacados (rótulos)',
-		tamanho: 'Tamanho (bytes)',
-		pagepile: 'PagePile',
-		link: 'Link'
+		qValue: 'Q_value',
+		link: 'Link',
+		considerada: 'Considerada?',
+		geralHomenageada: 'Geral/Homenageada',
+		declaracao: 'Declaração comum/selecionada'
 	};
 
 	const pagepileSet = new Set((pagepileQidsList || []).map(q => q.toUpperCase()));
 	const isFromPagePile = r => pagepileSet.has((r.pagina || '').toUpperCase());
 
 	const toSheetRow = r => ({
+		[headerMap.parcial]: r.parcial,
 		[headerMap.usuario]: r.usuario,
+		[headerMap.dadoCompleto]: r.dadoCompleto,
+		[headerMap.descricaoEdicao]: r.descricaoEdicao,
+		[headerMap.bytes]: r.sizediff,
+		[headerMap.positivo]: r.positivo,
+		[headerMap.negativo]: r.negativo,
+		[headerMap.tipoEdicao]: r.tipoEdicao,
 		[headerMap.data]: r.data,
-		[headerMap.pagina]: r.pagina,
-		[headerMap.paginaLabel]: r.paginaLabel,
-		[headerMap.resumo]: r.resumo,
-		[headerMap.qidsDestacados]: r.qidsDestacados,
-		[headerMap.qidsDestacadosLabels]: r.qidsDestacadosLabels,
-		[headerMap.pidsDestacados]: r.pidsDestacados,
-		[headerMap.pidsDestacadosLabels]: r.pidsDestacadosLabels,
-		[headerMap.tamanho]: r.tamanho,
-		[headerMap.pagepile]: isFromPagePile(r) ? 'Sim' : 'Não',
-		[headerMap.link]: r.link
+		[headerMap.qValue]: r.qValue,
+		[headerMap.link]: r.link,
+		[headerMap.considerada]: '',
+		[headerMap.geralHomenageada]: '',
+		[headerMap.declaracao]: ''
 	});
 
 	const wb = XLSX.utils.book_new();
