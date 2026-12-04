@@ -167,6 +167,9 @@ async function load() {
 		}
 		actions.sort((a, b) => b.ts - a.ts);
 		state.actions = actions;
+
+		// horários por pessoa ficam de fora: com filtro de usuário, o mapa não aparece
+		state.perPerson = onlyUsers.length > 0;
 		status('Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' — ' + fmt(actions.length) + ' ações.');
 		render();
 	} catch (e) {
@@ -240,18 +243,22 @@ function render() {
 	A.forEach(a => { const key = a.kind + ':' + a.label; const c = cats.get(key) || { label: a.label, kind: a.kind, n: 0 }; c.n++; cats.set(key, c); });
 	rows($('types'), [...cats.values()].sort((a, b) => b.n - a.n).map(c => ({ label: c.label, n: c.n, color: c.kind === 'edit' ? 'var(--ed)' : 'var(--lg)' })), A.length);
 
-	// heatmap
-	const H = Array.from({ length: 7 }, () => Array(24).fill(0));
-	A.forEach(a => H[a.ts.getDay()][a.ts.getHours()]++);
-	const hmax = Math.max(1, ...H.flat());
-	let h = '<span></span>' + Array.from({ length: 24 }, (_, i) => '<span class="hl" style="text-align:center">' + (i % 6 === 0 ? i + 'h' : '') + '</span>').join('');
-	[1, 2, 3, 4, 5, 6, 0].forEach(d => {
-		h += '<span class="hl">' + WD[d] + '</span>' + H[d].map((n, hr) => {
-			const lvl = n === 0 ? 0 : Math.min(4, 1 + Math.floor(n / hmax * 3.999));
-			return '<div style="background:var(--h' + lvl + ')" title="' + WD[d] + ' ' + hr + 'h: ' + n + ' ações"></div>';
-		}).join('');
-	});
-	$('heat').innerHTML = h;
+	// heatmap (por pessoa, só com opt-in)
+	if (state.perPerson) {
+		$('heat').innerHTML = '<p class="heat-off">Os horários não aparecem em consultas filtradas por usuário. Sem filtro, o mapa mostra o uso do Ronda por todos.</p>';
+	} else {
+		const H = Array.from({ length: 7 }, () => Array(24).fill(0));
+		A.forEach(a => H[a.ts.getDay()][a.ts.getHours()]++);
+		const hmax = Math.max(1, ...H.flat());
+		let h = '<span></span>' + Array.from({ length: 24 }, (_, i) => '<span class="hl" style="text-align:center">' + (i % 6 === 0 ? i + 'h' : '') + '</span>').join('');
+		[1, 2, 3, 4, 5, 6, 0].forEach(d => {
+			h += '<span class="hl">' + WD[d] + '</span>' + H[d].map((n, hr) => {
+				const lvl = n === 0 ? 0 : Math.min(4, 1 + Math.floor(n / hmax * 3.999));
+				return '<div style="background:var(--h' + lvl + ')" title="' + WD[d] + ' ' + hr + 'h: ' + n + ' ações"></div>';
+			}).join('');
+		});
+		$('heat').innerHTML = h;
+	}
 
 	// usuários
 	state.userRows = [...users.values()];

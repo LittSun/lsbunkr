@@ -393,6 +393,14 @@ button.go {
   border-radius: 2px;
 }
 
+.heat-off {
+  grid-column: 1 / -1;
+  font-size: .85rem;
+  line-height: 1.6;
+  color: var(--muted);
+  padding: 1rem 0;
+}
+
 .heat .hl {
   align-self: center;
 }
