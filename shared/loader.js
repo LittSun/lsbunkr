@@ -8,6 +8,7 @@
     '/': { title: 'lsbunkr', subtitle: 'página pessoal · experimentos · ferramentas' },
     '/timeconvert': { title: 'TimeTools', subtitle: 'conversor e calculadora de tempo' },
     '/ubx': { title: 'Userboxes', subtitle: 'criador de userboxes · pt' },
+    '/ronda': { title: 'Ronda', subtitle: 'estatísticas de uso · pt' },
     '/404.html': { title: '404', subtitle: 'página não encontrada' }
   };
 

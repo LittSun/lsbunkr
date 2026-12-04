@@ -10,6 +10,7 @@ Site pessoal de [Little Sunshine](https://pt.wikipedia.org/wiki/User:Little_Suns
 |---|---|---|
 | **Mais+** | `/mais/` | Ferramentas criadas em participação com o Projeto Mais+. |
 | **Userboxes** | `/ubx/` | Criador de userboxes, com cores, imagens do Commons e verificação de contraste WCAG. |
+| **Ronda** | `/ronda/` | Estatísticas de uso do Ronda (edições e registros com a etiqueta Ronda). |
 | **TimeTools** | `/timetools/` | Conversor e calculadora de tempo (HH:MM:SS ↔ segundos). |
 
 Cada ferramenta é uma subpágina estática.
