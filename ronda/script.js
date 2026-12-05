@@ -45,9 +45,13 @@ tzBtns.forEach(b => b.addEventListener('click', () => {
 	UTC = next;
 	try { localStorage.setItem('ronda-fuso', UTC ? 'utc' : 'local'); } catch (e) {}
 	showTz();
-	const active = presetBtns.find(p => p.getAttribute('aria-pressed') === 'true');
-	if (active) setPreset(Number(active.dataset.d)); // o "hoje" muda com o fuso
-	load();
+	// só muda a exibição: os dados carregados e o intervalo consultado continuam os mesmos
+	try {
+		const u = new URL(location.href);
+		if (UTC) u.searchParams.set('fuso', 'utc'); else u.searchParams.delete('fuso');
+		history.replaceState(null, '', u);
+	} catch (e) {}
+	if (!$('out').hidden) { render(); if (state.loadedAt && !$('status').classList.contains('err')) statusDone(); }
 }));
 const presetBtns = [...document.querySelectorAll('.presets button[data-d]')];
 function setPreset(days) {
@@ -68,6 +72,9 @@ if (qs.get('de') !== null || qs.get('ate')) {
 	$('ate').value = qs.get('ate') || ymd(toWall(new Date()));
 } else setPreset(30);
 
+function statusDone() {
+	status('Atualizado às ' + toWall(state.loadedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + (UTC ? ' UTC' : '') + ' — ' + fmt(state.actions.length) + ' ações.');
+}
 function status(msg, err) { $('status').textContent = msg; $('status').className = err ? 'err' : ''; }
 
 /* ---------- API ---------- */
@@ -113,7 +120,7 @@ async function load() {
 		.map(u => u.charAt(0).toUpperCase() + u.slice(1));
 	const from = $('de').value ? parseYmd($('de').value) : null;
 	const to = new Date(($('ate').value ? parseYmd($('ate').value) : toWall(new Date())).getTime() + DAY - 1000);
-	state.from = from; state.to = to;
+	state.fromReal = from && toReal(from); state.toReal = toReal(to);
 
 	const q = new URLSearchParams();
 	if (state.wiki !== 'pt.wikipedia.org') q.set('wiki', state.wiki);
@@ -194,7 +201,8 @@ async function load() {
 
 		// horários por pessoa ficam de fora: com filtro de usuário, o mapa não aparece
 		state.perPerson = onlyUsers.length > 0;
-		status('Atualizado às ' + toWall(new Date()).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + (UTC ? ' UTC' : '') + ' — ' + fmt(actions.length) + ' ações.');
+		state.loadedAt = new Date();
+		statusDone();
 		render();
 	} catch (e) {
 		status('Erro: ' + e.message, true);
@@ -227,8 +235,9 @@ function render() {
 		if (a.w < u.first) u.first = a.w;
 		if (a.w > u.last) u.last = a.w;
 	});
-	const start = state.from || (A.length ? new Date(A[A.length - 1].w.getFullYear(), A[A.length - 1].w.getMonth(), A[A.length - 1].w.getDate()) : toWall(new Date()));
-	const days = Math.max(1, Math.round((state.to - start) / DAY));
+	const wFrom = state.fromReal && toWall(state.fromReal), wTo = toWall(state.toReal);
+	const start = wFrom || (A.length ? new Date(A[A.length - 1].w.getFullYear(), A[A.length - 1].w.getMonth(), A[A.length - 1].w.getDate()) : toWall(new Date()));
+	const days = Math.max(1, Math.round((wTo - start) / DAY));
 	const pagesSet = new Set(A.map(a => a.title));
 	const top = [...users.values()].sort((a, b) => b.total - a.total)[0];
 
@@ -255,7 +264,7 @@ function render() {
 	const bucket = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); if (weekly) x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.getTime(); };
 	const series = [];
 	const idx = new Map();
-	for (let t = bucket(start); t <= state.to.getTime(); t = weekly ? t + 7 * DAY : new Date(new Date(t).setDate(new Date(t).getDate() + 1)).getTime()) {
+	for (let t = bucket(start); t <= wTo.getTime(); t = weekly ? t + 7 * DAY : new Date(new Date(t).setDate(new Date(t).getDate() + 1)).getTime()) {
 		idx.set(t, series.length); series.push({ t, edit: 0, log: 0 });
 	}
 	A.forEach(a => { const i = idx.get(bucket(a.w)); if (i !== undefined) series[i][a.kind]++; });
