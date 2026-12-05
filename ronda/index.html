@@ -44,6 +44,12 @@
         <label class="field grow">Usuário (opcional)<input id="usr" placeholder="todos · vários com |" autocomplete="off"></label>
         <label class="field">Wiki<input id="wiki" value="pt.wikipedia.org"></label>
         <label class="field small-f">Etiqueta<input id="tag" value="Ronda"></label>
+        <div class="field">Horário
+          <div class="presets tz" role="group" aria-label="Fuso horário">
+            <button type="button" data-tz="local" aria-pressed="true">Local</button>
+            <button type="button" data-tz="utc" aria-pressed="false">UTC</button>
+          </div>
+        </div>
         <button class="go" id="go" type="submit">Carregar</button>
       </div>
       <div id="status" class="status-text" role="status" aria-live="polite"></div>
@@ -70,7 +76,7 @@
         </section>
         <section class="panel">
           <h2>Quando</h2>
-          <p class="note">Ações por dia da semana e hora (fuso do navegador).</p>
+          <p class="note" id="heatNote">Ações por dia da semana e hora (fuso do navegador).</p>
           <div class="heat" id="heat"></div>
         </section>
       </div>
@@ -105,7 +111,7 @@
         <summary>Como os números são obtidos</summary>
         <p>Registros: <code>list=logevents&amp;letag=…</code>, completos para qualquer período. Edições: <code>list=usercontribs&amp;uctag=…</code> para cada usuário encontrado, que cobre todo o histórico. Os usuários vêm dos registros etiquetados, das mudanças recentes etiquetadas (últimos 30 dias) e das páginas de usuário que carregam o <code>Ronda-loader.js</code> (pesquisa). Quem só usou o Ronda há mais de 30 dias, sem nenhum registro etiquetado e sem o carregador no próprio <code>common.js</code> (ex.: <code>global.js</code> no Meta), fica de fora; acrescente o nome no campo Usuário. Edições em páginas eliminadas não aparecem nas contribuições.</p>
         <p>Categorias das edições: <b>reversão</b> = etiqueta mw-rollback, mw-undo ou mw-manual-revert; <b>aviso</b> = domínio Usuário Discussão; <b>pedido</b> = domínio Wikipédia; <b>proposta de eliminação</b> e <b>marcação</b> = pelo resumo; <b>criação</b> = página nova.</p>
-        <p>Horários: o mapa mostra o uso do Ronda por todos e não aparece em consultas filtradas por usuário.</p>
+        <p>Horários: o mapa mostra o uso do Ronda por todos e não aparece em consultas filtradas por usuário. Em <b>Horário</b>, escolha entre o fuso do navegador e UTC. A escolha vale para o período, o gráfico, o mapa e as últimas ações, e fica guardada neste navegador. O CSV sempre traz a data em UTC.</p>
       </details>
     </div>
 

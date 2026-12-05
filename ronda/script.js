@@ -7,6 +7,12 @@ const pad = n => String(n).padStart(2, '0');
 const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const parseYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const DAY = 864e5;
+/* Fuso: as datas exibidas são "de parede" — um Date cujos campos locais (getHours etc.)
+   mostram o horário no fuso escolhido. Em UTC, desloca pelo fuso do navegador. */
+let UTC = false;
+const toWall = d => UTC ? new Date(d.getTime() + d.getTimezoneOffset() * 6e4) : d;
+const toReal = w => UTC ? new Date(w.getTime() - w.getTimezoneOffset() * 6e4) : w;
+const tzLabel = () => UTC ? 'UTC' : 'fuso do navegador';
 const REVERT = ['mw-rollback', 'mw-undo', 'mw-manual-revert'];
 const EDIT_CATS = {
 	reversao: 'Reversões', aviso: 'Avisos e notificações', eliminacao: 'Propostas de eliminação',
@@ -25,24 +31,41 @@ const WD = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 let state = { actions: [], ns: {}, wiki: '', tag: '', installs: [], hitcount: null, from: null, to: null, sortKey: 'total' };
 
 /* ---------- controles ---------- */
-const presetBtns = [...document.querySelectorAll('.presets button')];
+const qs = new URLSearchParams(location.search);
+try { UTC = qs.get('fuso') ? qs.get('fuso') === 'utc' : localStorage.getItem('ronda-fuso') === 'utc'; } catch (e) {}
+const tzBtns = [...document.querySelectorAll('.tz button')];
+function showTz() {
+	tzBtns.forEach(b => b.setAttribute('aria-pressed', String((b.dataset.tz === 'utc') === UTC)));
+	$('heatNote').textContent = 'Ações por dia da semana e hora (' + tzLabel() + ').';
+}
+showTz();
+tzBtns.forEach(b => b.addEventListener('click', () => {
+	const next = b.dataset.tz === 'utc';
+	if (next === UTC) return;
+	UTC = next;
+	try { localStorage.setItem('ronda-fuso', UTC ? 'utc' : 'local'); } catch (e) {}
+	showTz();
+	const active = presetBtns.find(p => p.getAttribute('aria-pressed') === 'true');
+	if (active) setPreset(Number(active.dataset.d)); // o "hoje" muda com o fuso
+	load();
+}));
+const presetBtns = [...document.querySelectorAll('.presets button[data-d]')];
 function setPreset(days) {
 	presetBtns.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.d) === days)));
-	const today = new Date();
+	const today = toWall(new Date());
 	$('ate').value = ymd(today);
 	$('de').value = days ? ymd(new Date(today.getTime() - (days - 1) * DAY)) : '';
 }
 presetBtns.forEach(b => b.addEventListener('click', () => { setPreset(Number(b.dataset.d)); load(); }));
 ['de', 'ate'].forEach(id => $(id).addEventListener('change', () => presetBtns.forEach(b => b.setAttribute('aria-pressed', 'false'))));
 
-const qs = new URLSearchParams(location.search);
 if (qs.get('wiki')) $('wiki').value = qs.get('wiki');
 if (qs.get('etiqueta')) $('tag').value = qs.get('etiqueta');
 if (qs.get('usuario')) $('usr').value = qs.get('usuario');
 if (qs.get('de') !== null || qs.get('ate')) {
 	presetBtns.forEach(b => b.setAttribute('aria-pressed', 'false'));
 	$('de').value = qs.get('de') || '';
-	$('ate').value = qs.get('ate') || ymd(new Date());
+	$('ate').value = qs.get('ate') || ymd(toWall(new Date()));
 } else setPreset(30);
 
 function status(msg, err) { $('status').textContent = msg; $('status').className = err ? 'err' : ''; }
@@ -89,7 +112,7 @@ async function load() {
 	const onlyUsers = $('usr').value.split(/[|,]/).map(s => s.trim().replace(/_/g, ' ')).filter(Boolean)
 		.map(u => u.charAt(0).toUpperCase() + u.slice(1));
 	const from = $('de').value ? parseYmd($('de').value) : null;
-	const to = new Date(($('ate').value ? parseYmd($('ate').value) : new Date()).getTime() + DAY - 1000);
+	const to = new Date(($('ate').value ? parseYmd($('ate').value) : toWall(new Date())).getTime() + DAY - 1000);
 	state.from = from; state.to = to;
 
 	const q = new URLSearchParams();
@@ -97,6 +120,7 @@ async function load() {
 	if (state.tag !== 'Ronda') q.set('etiqueta', state.tag);
 	if (onlyUsers.length) q.set('usuario', onlyUsers.join('|'));
 	q.set('de', $('de').value); q.set('ate', $('ate').value);
+	if (UTC) q.set('fuso', 'utc');
 	try { history.replaceState(null, '', '?' + q); } catch (e) {}
 
 	$('go').disabled = true;
@@ -113,7 +137,7 @@ async function load() {
 
 		// 1) registros etiquetados
 		const lp = { action: 'query', list: 'logevents', letag: state.tag, lelimit: 'max', leprop: 'ids|title|type|user|timestamp|comment|details|tags' };
-		lp.lestart = iso(to); if (from) lp.leend = iso(from);
+		lp.lestart = iso(toReal(to)); if (from) lp.leend = iso(toReal(from));
 		if (onlyUsers.length === 1) lp.leuser = onlyUsers[0];
 		await each(lp, 'logevents', b => {
 			b.forEach(l => {
@@ -130,7 +154,7 @@ async function load() {
 		if (!onlyUsers.length) {
 			// 2) mudanças recentes etiquetadas (só para descobrir quem usa)
 			const rcFloor = new Date(Date.now() - 30 * DAY);
-			if (to > rcFloor) {
+			if (toReal(to) > rcFloor) {
 				status('Procurando usuários nas mudanças recentes…');
 				await each({ action: 'query', list: 'recentchanges', rctag: state.tag, rcprop: 'user', rctype: 'edit|new|log', rclimit: 'max' },
 					'recentchanges', b => b.forEach(r => r.user && users.add(r.user)));
@@ -154,7 +178,7 @@ async function load() {
 		for (let i = 0; i < list.length; i += 50) {
 			const up = { action: 'query', list: 'usercontribs', ucuser: list.slice(i, i + 50).join('|'), uctag: state.tag, uclimit: 'max',
 				ucprop: 'ids|title|timestamp|comment|sizediff|flags|tags' };
-			up.ucstart = iso(to); if (from) up.ucend = iso(from);
+			up.ucstart = iso(toReal(to)); if (from) up.ucend = iso(toReal(from));
 			await each(up, 'usercontribs', b => {
 				b.forEach(e => {
 					const cat = classifyEdit(e);
@@ -170,7 +194,7 @@ async function load() {
 
 		// horários por pessoa ficam de fora: com filtro de usuário, o mapa não aparece
 		state.perPerson = onlyUsers.length > 0;
-		status('Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' — ' + fmt(actions.length) + ' ações.');
+		status('Atualizado às ' + toWall(new Date()).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + (UTC ? ' UTC' : '') + ' — ' + fmt(actions.length) + ' ações.');
 		render();
 	} catch (e) {
 		status('Erro: ' + e.message, true);
@@ -188,26 +212,27 @@ const contribsLink = u => '<a href="' + esc(wurl('Special:Contributions/' + u, '
 /* ---------- render ---------- */
 function render() {
 	const A = state.actions;
+	A.forEach(a => { a.w = toWall(a.ts); });
 	$('out').hidden = false;
 	const edits = A.filter(a => a.kind === 'edit'), logs = A.filter(a => a.kind === 'log');
 	const users = new Map();
 	A.forEach(a => {
 		let u = users.get(a.user);
-		if (!u) users.set(a.user, u = { user: a.user, total: 0, edit: 0, log: 0, reversao: 0, aviso: 0, elim: 0, admin: 0, first: a.ts, last: a.ts });
+		if (!u) users.set(a.user, u = { user: a.user, total: 0, edit: 0, log: 0, reversao: 0, aviso: 0, elim: 0, admin: 0, first: a.w, last: a.w });
 		u.total++; u[a.kind]++;
 		if (a.cat === 'reversao') u.reversao++;
 		if (a.cat === 'aviso') u.aviso++;
 		if (a.cat === 'eliminacao') u.elim++;
 		if (a.kind === 'log' && a.cat !== 'patrol/patrol') u.admin++;
-		if (a.ts < u.first) u.first = a.ts;
-		if (a.ts > u.last) u.last = a.ts;
+		if (a.w < u.first) u.first = a.w;
+		if (a.w > u.last) u.last = a.w;
 	});
-	const start = state.from || (A.length ? new Date(A[A.length - 1].ts.getFullYear(), A[A.length - 1].ts.getMonth(), A[A.length - 1].ts.getDate()) : new Date());
+	const start = state.from || (A.length ? new Date(A[A.length - 1].w.getFullYear(), A[A.length - 1].w.getMonth(), A[A.length - 1].w.getDate()) : toWall(new Date()));
 	const days = Math.max(1, Math.round((state.to - start) / DAY));
 	const pagesSet = new Set(A.map(a => a.title));
 	const top = [...users.values()].sort((a, b) => b.total - a.total)[0];
 
-	const per = $('de').value ? 'entre ' + parseYmd($('de').value).toLocaleDateString('pt-BR') + ' e ' + parseYmd($('ate').value || ymd(new Date())).toLocaleDateString('pt-BR') : 'desde o início';
+	const per = $('de').value ? 'entre ' + parseYmd($('de').value).toLocaleDateString('pt-BR') + ' e ' + parseYmd($('ate').value || ymd(toWall(new Date()))).toLocaleDateString('pt-BR') : 'desde o início';
 	$('headline').textContent = A.length
 		? fmt(A.length) + ' ações do Ronda, por ' + fmt(users.size) + (users.size === 1 ? ' pessoa' : ' pessoas')
 		: 'Nenhuma ação com a etiqueta ' + state.tag;
@@ -233,7 +258,7 @@ function render() {
 	for (let t = bucket(start); t <= state.to.getTime(); t = weekly ? t + 7 * DAY : new Date(new Date(t).setDate(new Date(t).getDate() + 1)).getTime()) {
 		idx.set(t, series.length); series.push({ t, edit: 0, log: 0 });
 	}
-	A.forEach(a => { const i = idx.get(bucket(a.ts)); if (i !== undefined) series[i][a.kind]++; });
+	A.forEach(a => { const i = idx.get(bucket(a.w)); if (i !== undefined) series[i][a.kind]++; });
 	state.series = series; state.weekly = weekly;
 	$('chartTitle').textContent = weekly ? 'Ações por semana' : 'Ações por dia';
 	drawBars();
@@ -248,7 +273,7 @@ function render() {
 		$('heat').innerHTML = '<p class="heat-off">Os horários não aparecem em consultas filtradas por usuário. Sem filtro, o mapa mostra o uso do Ronda por todos.</p>';
 	} else {
 		const H = Array.from({ length: 7 }, () => Array(24).fill(0));
-		A.forEach(a => H[a.ts.getDay()][a.ts.getHours()]++);
+		A.forEach(a => H[a.w.getDay()][a.w.getHours()]++);
 		const hmax = Math.max(1, ...H.flat());
 		let h = '<span></span>' + Array.from({ length: 24 }, (_, i) => '<span class="hl" style="text-align:center">' + (i % 6 === 0 ? i + 'h' : '') + '</span>').join('');
 		[1, 2, 3, 4, 5, 6, 0].forEach(d => {
@@ -276,7 +301,7 @@ function render() {
 
 	// feed
 	$('feed').innerHTML = A.length ? A.slice(0, 20).map(a => {
-		const when = a.ts.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+		const when = a.w.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + (UTC ? ' UTC' : '');
 		const link = a.kind === 'edit'
 			? '<a href="' + esc(wurl('Special:Diff/' + a.id)) + '">' + esc(a.title) + '</a>'
 			: '<a href="' + esc(wurl('Special:Log', 'logid=' + a.id)) + '">' + esc(a.title || a.label) + '</a>';
@@ -358,7 +383,7 @@ function csv() {
 $('csv').addEventListener('click', () => {
 	const a = document.createElement('a');
 	a.href = URL.createObjectURL(new Blob(['﻿' + csv()], { type: 'text/csv' }));
-	a.download = 'ronda-' + ($('de').value || 'inicio') + '_' + ($('ate').value || ymd(new Date())) + '.csv';
+	a.download = 'ronda-' + ($('de').value || 'inicio') + '_' + ($('ate').value || ymd(toWall(new Date()))) + (UTC ? '_utc' : '') + '.csv';
 	a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 async function copy(text, btn) {
