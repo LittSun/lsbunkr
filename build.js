@@ -77,6 +77,66 @@ function getGitDate() {
     }
 }
 
+// --- Cabeçalho/rodapé embutidos ----------------------------------------
+// As transições entre páginas (View Transitions) fotografam a página nova
+// no primeiro quadro. Se o cabeçalho só chegar depois via fetch (loader.js),
+// a foto sai sem ele. Por isso o build embute header/footer no HTML.
+
+const sharedHeader = fs.readFileSync("shared/header.html", "utf8");
+const sharedFooter = fs.readFileSync("shared/footer.html", "utf8");
+const pagesConfig = JSON.parse(fs.readFileSync("shared/pages.json", "utf8"));
+
+// Aplica o tema salvo antes da primeira pintura (evita piscar o tema escuro
+// para quem usa o claro, inclusive durante a transição). Espelha theme.js.
+const themeBootScript =
+    "<script>try{var t=localStorage.getItem('lsbunkr-theme');" +
+    "if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';" +
+    "if(t==='light')document.documentElement.classList.add('light')}catch(e){}</script>";
+
+function escapeHTML(text) {
+    return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+}
+
+function pagePathFor(relativePath) {
+    const urlPath = "/" + relativePath.split(path.sep).join("/");
+    return urlPath.replace(/index\.html$/, "").replace(/\/$/, "") || "/";
+}
+
+function pageHeaderFor(relativePath, content) {
+    const config = pagesConfig[pagePathFor(relativePath)];
+
+    // Mesmo fallback do loader.js: <title> e meta description (já em HTML).
+    const title = config
+        ? escapeHTML(config.title)
+        : (content.match(/<title>([^<]*)<\/title>/i)?.[1] || "lsbunkr");
+    const subtitle = config
+        ? escapeHTML(config.subtitle)
+        : (content.match(/<meta\s+name="description"\s+content="([^"]*)"/i)?.[1] ||
+            "página pessoal · experimentos · ferramentas");
+
+    return sharedHeader
+        .replace(/\{\{pageTitle\}\}/g, title)
+        .replace(/\{\{pageSubtitle\}\}/g, subtitle);
+}
+
+function inlineSiteShell(relativePath, content) {
+    if (relativePath.startsWith("shared" + path.sep)) return content;
+
+    const hasShell = /<div id="site-(header|footer)">\s*<\/div>/.test(content);
+    if (!hasShell) return content;
+
+    return content
+        .replace(/<div id="site-header">\s*<\/div>/,
+            () => `<div id="site-header">${pageHeaderFor(relativePath, content)}</div>`)
+        .replace(/<div id="site-footer">\s*<\/div>/,
+            () => `<div id="site-footer">${sharedFooter}</div>`)
+        .replace(/<\/head>/i, () => `${themeBootScript}\n</head>`);
+}
+
 async function build() {
     console.log("Iniciando build...");
 
@@ -126,7 +186,7 @@ async function build() {
 
         if (extension === ".html") {
 
-            content = content
+            content = inlineSiteShell(relativePath, content)
                 .replace(/\{\{\s*BUILD_VERSION_LINK\s*\}\}/g, versionLink)
                 .replace(/\{\{\s*BUILD_VERSION\s*\}\}/g, versionLabel)
                 .replace(/\{\{\s*BUILD_COMMIT\s*\}\}/g, commit)
