@@ -427,6 +427,12 @@ button.go {
   white-space: nowrap;
 }
 
+/* Edição do Ronda que alguém desfez depois (mw-reverted) */
+.chip.chip-desfeita {
+  background: color-mix(in oklab, var(--lg) 18%, transparent);
+  color: var(--lg);
+}
+
 .tools {
   display: flex;
   flex-wrap: wrap;
