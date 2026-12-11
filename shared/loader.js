@@ -4,41 +4,45 @@
 
   if (!headerTarget && !footerTarget) return;
 
-  const pageConfig = {
-    '/': { title: 'lsbunkr', subtitle: 'página pessoal · experimentos · ferramentas' },
-    '/timeconvert': { title: 'TimeTools', subtitle: 'conversor e calculadora de tempo' },
-    '/ubx': { title: 'Userboxes', subtitle: 'criador de userboxes · pt' },
-    '/ronda': { title: 'Ronda', subtitle: 'estatísticas de uso · pt' },
-    '/404.html': { title: '404', subtitle: 'página não encontrada' }
-  };
+  // O build.js já embute cabeçalho e rodapé no HTML (necessário para as
+  // transições entre páginas capturarem a página completa no primeiro quadro).
+  // Sem build (desenvolvimento local), eles são buscados aqui, como antes.
+  const needsHeader = headerTarget && !headerTarget.childElementCount;
+  const needsFooter = footerTarget && !footerTarget.childElementCount;
 
-  const normalizedPath = window.location.pathname.replace(/index\.html$/, '').replace(/\/$/, '');
-  const currentConfig = pageConfig[normalizedPath] || pageConfig[window.location.pathname] || {
+  const fallbackConfig = {
     title: document.title || 'lsbunkr',
     subtitle: document.querySelector('meta[name="description"]')?.content || 'página pessoal · experimentos · ferramentas'
   };
 
+  function getPageConfig() {
+    const normalizedPath = window.location.pathname.replace(/index\.html$/, '').replace(/\/$/, '') || '/';
+
+    return fetch(new URL('/shared/pages.json', window.location.origin))
+      .then((response) => response.json())
+      .then((pages) => pages[normalizedPath] || pages[window.location.pathname] || fallbackConfig)
+      .catch(() => fallbackConfig);
+  }
+
   function renderSharedContent() {
-    const headerUrl = new URL('/shared/header.html', window.location.origin);
-    const footerUrl = new URL('/shared/footer.html', window.location.origin);
-
-    const headerPromise = fetch(headerUrl)
-      .then((response) => response.text())
-      .then((html) => {
-        if (headerTarget) {
+    const headerPromise = needsHeader
+      ? Promise.all([
+          getPageConfig(),
+          fetch(new URL('/shared/header.html', window.location.origin)).then((response) => response.text())
+        ]).then(([config, html]) => {
           headerTarget.innerHTML = html
-            .replace(/\{\{pageTitle\}\}/g, currentConfig.title)
-            .replace(/\{\{pageSubtitle\}\}/g, currentConfig.subtitle);
-        }
-      });
+            .replace(/\{\{pageTitle\}\}/g, config.title)
+            .replace(/\{\{pageSubtitle\}\}/g, config.subtitle);
+        })
+      : Promise.resolve();
 
-    const footerPromise = fetch(footerUrl)
-      .then((response) => response.text())
-      .then((html) => {
-        if (footerTarget) {
-          footerTarget.innerHTML = html;
-        }
-      });
+    const footerPromise = needsFooter
+      ? fetch(new URL('/shared/footer.html', window.location.origin))
+          .then((response) => response.text())
+          .then((html) => {
+            footerTarget.innerHTML = html;
+          })
+      : Promise.resolve();
 
     Promise.all([headerPromise, footerPromise]).then(() => {
       window.dispatchEvent(new Event('site-shell-ready'));

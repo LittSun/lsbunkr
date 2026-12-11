@@ -426,3 +426,63 @@ button.secondary {
     animation: none;
   }
 }
+/* ===== Transições entre páginas (View Transitions, cross-document) ===== */
+/* Só ativa para quem não pediu movimento reduzido; navegadores sem suporte
+   simplesmente carregam a página normalmente. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+/* Partes fixas do cabeçalho ficam paradas; só o conteúdo troca. */
+.site-shell-brand {
+  view-transition-name: shell-brand;
+}
+
+.site-shell-nav {
+  view-transition-name: shell-nav;
+}
+
+.site-shell-actions {
+  view-transition-name: shell-actions;
+}
+
+::view-transition-group(*) {
+  animation-duration: .3s;
+  animation-timing-function: cubic-bezier(.2, .7, .2, 1);
+}
+
+/* O título muda de largura entre páginas: troca sem esticar o texto. */
+::view-transition-old(shell-brand),
+::view-transition-new(shell-brand) {
+  height: 100%;
+  width: auto;
+  object-fit: none;
+  object-position: left center;
+}
+
+/* Conteúdo: a página antiga se desfaz como tinta e a nova assenta no lugar. */
+::view-transition-old(root) {
+  animation: vt-ink-out .18s ease-in both;
+}
+
+::view-transition-new(root) {
+  animation: vt-ink-in .34s cubic-bezier(.2, .7, .2, 1) .06s both;
+}
+
+@keyframes vt-ink-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+    filter: blur(2px);
+  }
+}
+
+@keyframes vt-ink-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(3px);
+  }
+}
