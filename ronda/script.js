@@ -190,7 +190,9 @@ async function load() {
 				b.forEach(e => {
 					const cat = classifyEdit(e);
 					actions.push({ kind: 'edit', ts: new Date(e.timestamp), user: e.user, title: e.title, ns: e.ns, cat,
-						label: EDIT_CATS[cat], comment: e.comment || '', id: e.revid, diff: e.sizediff, isNew: !!e.new });
+						label: EDIT_CATS[cat], comment: e.comment || '', id: e.revid, diff: e.sizediff, isNew: !!e.new,
+						// o MediaWiki marca com mw-reverted a edição que alguém desfez depois
+						reverted: (e.tags || []).includes('mw-reverted') });
 					edits++;
 				});
 				status('Edições: ' + fmt(edits) + ' (usuários ' + Math.min(i + 50, list.length) + ' de ' + list.length + ')…');
@@ -226,7 +228,8 @@ function render() {
 	const users = new Map();
 	A.forEach(a => {
 		let u = users.get(a.user);
-		if (!u) users.set(a.user, u = { user: a.user, total: 0, edit: 0, log: 0, reversao: 0, aviso: 0, elim: 0, admin: 0, first: a.w, last: a.w });
+		if (!u) users.set(a.user, u = { user: a.user, total: 0, edit: 0, log: 0, reversao: 0, aviso: 0, elim: 0, admin: 0, desfeitas: 0, first: a.w, last: a.w });
+		if (a.reverted) u.desfeitas++;
 		u.total++; u[a.kind]++;
 		if (a.cat === 'reversao') u.reversao++;
 		if (a.cat === 'aviso') u.aviso++;
@@ -255,6 +258,9 @@ function render() {
 		[fmt(pagesSet.size), 'páginas tocadas'],
 		[(A.length / days).toLocaleString('pt-BR', { maximumFractionDigits: 1 }), 'ações por dia']
 	];
+	// Qualidade: edições do Ronda que alguém desfez depois (etiqueta mw-reverted)
+	const desfeitas = edits.filter(e => e.reverted).length;
+	if (edits.length) k.push([(desfeitas / edits.length * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%', 'das edições desfeitas depois (' + fmt(desfeitas) + ')']);
 	if (state.installs) k.push([fmt(state.installs.length), 'instalações no common.js']);
 	if (state.hitcount != null && !$('de').value && !$('usr').value) k.push([Math.round(Math.min(1, A.length / Math.max(1, state.hitcount)) * 100) + '%', 'do total da etiqueta (' + fmt(state.hitcount) + ') encontrado']);
 	$('kpis').innerHTML = k.map(([v, l]) => '<div class="kpi"><b>' + esc(v) + '</b><span>' + esc(l) + '</span></div>').join('');
@@ -314,7 +320,7 @@ function render() {
 		const link = a.kind === 'edit'
 			? '<a href="' + esc(wurl('Special:Diff/' + a.id)) + '">' + esc(a.title) + '</a>'
 			: '<a href="' + esc(wurl('Special:Log', 'logid=' + a.id)) + '">' + esc(a.title || a.label) + '</a>';
-		return '<li><span class="chip">' + esc(a.label) + '</span>' + link + ' <span class="small">por ' + esc(a.user) + ' · ' + esc(when) + '</span>' +
+		return '<li><span class="chip">' + esc(a.label) + '</span>' + link + (a.reverted ? ' <span class="chip chip-desfeita" title="Alguém desfez esta edição depois (etiqueta mw-reverted)">desfeita depois</span>' : '') + ' <span class="small">por ' + esc(a.user) + ' · ' + esc(when) + '</span>' +
 			(a.comment ? '<div class="small" style="overflow-wrap:anywhere">' + esc(a.comment.slice(0, 160)) + '</div>' : '') + '</li>';
 	}).join('') : '<li class="empty">Nada no período.</li>';
 }
@@ -327,13 +333,13 @@ function rows(el, items, total) {
 		'<span class="num">' + fmt(i.n) + (total ? ' <span class="small">' + Math.round(i.n / total * 100) + '%</span>' : '') + '</span></div>').join('');
 }
 
-const UCOLS = [['user', 'Usuário'], ['total', 'Total'], ['edit', 'Edições'], ['log', 'Registros'], ['reversao', 'Reversões'], ['aviso', 'Avisos'], ['elim', 'Prop. eliminação'], ['admin', 'Ações admin.'], ['last', 'Última ação']];
+const UCOLS = [['user', 'Usuário'], ['total', 'Total'], ['edit', 'Edições'], ['log', 'Registros'], ['reversao', 'Reversões'], ['aviso', 'Avisos'], ['elim', 'Prop. eliminação'], ['admin', 'Ações admin.'], ['desfeitas', 'Desfeitas depois'], ['last', 'Última ação']];
 function drawUsers() {
 	const key = state.sortKey;
 	const r = state.userRows.slice().sort((a, b) => key === 'user' ? a.user.localeCompare(b.user, 'pt') : (b[key] - a[key]) || b.total - a.total);
 	$('users').innerHTML = '<thead><tr>' + UCOLS.map(([k, l]) => '<th data-k="' + k + '" class="' + (k === key ? 'on' : '') + (k !== 'user' ? ' num' : '') + '">' + l + '</th>').join('') + '</tr></thead><tbody>' +
-		(r.length ? r.map(u => '<tr><td>' + contribsLink(u.user) + '</td>' + UCOLS.slice(1, -1).map(([k]) => '<td class="num">' + (u[k] ? fmt(u[k]) : '') + '</td>').join('') +
-			'<td class="num">' + esc(u.last.toLocaleDateString('pt-BR')) + '</td></tr>').join('') : '<tr><td colspan="9" class="empty">Ninguém no período.</td></tr>') + '</tbody>';
+		(r.length ? r.map(u => '<tr><td>' + contribsLink(u.user) + '</td>' + UCOLS.slice(1, -1).map(([k]) => '<td class="num">' + (u[k] ? fmt(u[k]) + (k === 'desfeitas' && u.edit ? ' <span class="small">' + Math.round(u[k] / u.edit * 100) + '%</span>' : '') : '') + '</td>').join('') +
+			'<td class="num">' + esc(u.last.toLocaleDateString('pt-BR')) + '</td></tr>').join('') : '<tr><td colspan="10" class="empty">Ninguém no período.</td></tr>') + '</tbody>';
 }
 $('users').addEventListener('click', e => { const th = e.target.closest('th[data-k]'); if (th) { state.sortKey = th.dataset.k; drawUsers(); } });
 
@@ -386,8 +392,9 @@ const barsRO = new ResizeObserver(drawBars); barsRO.observe(svg);
 /* ---------- exportar ---------- */
 function csv() {
 	const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-	return ['tipo,data_utc,usuario,pagina,categoria,resumo,id'].concat(state.actions.map(a =>
-		[a.kind === 'edit' ? 'edição' : 'registro', a.ts.toISOString(), a.user, a.title, a.label, a.comment, a.id].map(q).join(','))).join('\n');
+	return ['tipo,data_utc,usuario,pagina,categoria,resumo,id,desfeita_depois'].concat(state.actions.map(a =>
+		[a.kind === 'edit' ? 'edição' : 'registro', a.ts.toISOString(), a.user, a.title, a.label, a.comment, a.id,
+			a.kind === 'edit' ? (a.reverted ? 'sim' : 'não') : ''].map(q).join(','))).join('\n');
 }
 $('csv').addEventListener('click', () => {
 	const a = document.createElement('a');
