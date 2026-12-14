@@ -31,6 +31,40 @@ const WD = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
 let state = { actions: [], ns: {}, wiki: '', tag: '', installs: [], hitcount: null, from: null, to: null, sortKey: 'total' };
 
+/* ---------- mapa de horários ---------- */
+/* Intensidade contínua: cada célula mistura a cor das edições com o fundo na proporção
+   do seu total em relação à célula mais movimentada. Na escala logarítmica a proporção é
+   log(1+n)/log(1+máx), o que espalha os valores baixos quando há um pico isolado. */
+const HEAT_LOG_KEY = 'ronda-mapa-log';
+let heatLog = false;
+try { heatLog = localStorage.getItem(HEAT_LOG_KEY) === '1'; } catch (e) {}
+$('heatLog').checked = heatLog;
+$('heatLog').addEventListener('change', () => {
+	heatLog = $('heatLog').checked;
+	try { localStorage.setItem(HEAT_LOG_KEY, heatLog ? '1' : '0'); } catch (e) {}
+	if (state.heatA) renderHeat();
+});
+function renderHeat() {
+	$('heatScale').hidden = !!state.perPerson;
+	if (state.perPerson) {
+		$('heat').innerHTML = '<p class="heat-off">Os horários não aparecem em consultas filtradas por usuário. Sem filtro, o mapa mostra o uso do Ronda por todos.</p>';
+		return;
+	}
+	const H = Array.from({ length: 7 }, () => Array(24).fill(0));
+	state.heatA.forEach(a => H[a.w.getDay()][a.w.getHours()]++);
+	const hmax = Math.max(1, ...H.flat());
+	const share = n => heatLog ? Math.log1p(n) / Math.log1p(hmax) : n / hmax;
+	let h = '<span></span>' + Array.from({ length: 24 }, (_, i) => '<span class="hl" style="text-align:center">' + (i % 6 === 0 ? i + 'h' : '') + '</span>').join('');
+	[1, 2, 3, 4, 5, 6, 0].forEach(d => {
+		h += '<span class="hl">' + WD[d] + '</span>' + H[d].map((n, hr) => {
+			// células com ação nunca somem: no mínimo 8% da cor
+			const pct = n === 0 ? 0 : Math.round(8 + 92 * share(n));
+			return '<div style="--i:' + pct + '%" title="' + WD[d] + ' ' + hr + 'h: ' + fmt(n) + (n === 1 ? ' ação' : ' ações') + '"></div>';
+		}).join('');
+	});
+	$('heat').innerHTML = h;
+}
+
 /* ---------- controles ---------- */
 const qs = new URLSearchParams(location.search);
 try { UTC = qs.get('fuso') ? qs.get('fuso') === 'utc' : localStorage.getItem('ronda-fuso') === 'utc'; } catch (e) {}
@@ -307,21 +341,8 @@ function render() {
 	rows($('types'), [...cats.values()].sort((a, b) => b.n - a.n).map(c => ({ label: c.label, n: c.n, color: c.kind === 'edit' ? 'var(--ed)' : 'var(--lg)' })), A.length);
 
 	// heatmap (por pessoa, só com opt-in)
-	if (state.perPerson) {
-		$('heat').innerHTML = '<p class="heat-off">Os horários não aparecem em consultas filtradas por usuário. Sem filtro, o mapa mostra o uso do Ronda por todos.</p>';
-	} else {
-		const H = Array.from({ length: 7 }, () => Array(24).fill(0));
-		A.forEach(a => H[a.w.getDay()][a.w.getHours()]++);
-		const hmax = Math.max(1, ...H.flat());
-		let h = '<span></span>' + Array.from({ length: 24 }, (_, i) => '<span class="hl" style="text-align:center">' + (i % 6 === 0 ? i + 'h' : '') + '</span>').join('');
-		[1, 2, 3, 4, 5, 6, 0].forEach(d => {
-			h += '<span class="hl">' + WD[d] + '</span>' + H[d].map((n, hr) => {
-				const lvl = n === 0 ? 0 : Math.min(4, 1 + Math.floor(n / hmax * 3.999));
-				return '<div style="background:var(--h' + lvl + ')" title="' + WD[d] + ' ' + hr + 'h: ' + n + ' ações"></div>';
-			}).join('');
-		});
-		$('heat').innerHTML = h;
-	}
+	state.heatA = A;
+	renderHeat();
 
 	// usuários
 	state.userRows = [...users.values()];
