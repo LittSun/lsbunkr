@@ -127,7 +127,7 @@ main {
 
 .fields {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
 }
 
@@ -149,6 +149,7 @@ main {
 
 .field-input {
     flex: 1;
+    min-width: 0; /* sem isso o campo não encolhe e a página vaza no celular */
     background: var(--bg);
     border: 1px solid var(--border);
     border-radius: 10px;
@@ -420,6 +421,11 @@ main {
 }
 
 .history-item {
+    width: 100%;
+    font-family: inherit;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-align: left;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -434,7 +440,10 @@ main {
     transition: border-color 0.12s;
 }
 
-.history-item:hover {
+.history-item:hover,
+.history-item:focus-visible {
+    background: var(--panel-2);
+    transform: none;
     border-color: var(--accent);
     color: var(--text);
 }

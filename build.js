@@ -118,9 +118,12 @@ function pageHeaderFor(relativePath, content) {
         : (content.match(/<meta\s+name="description"\s+content="([^"]*)"/i)?.[1] ||
             "página pessoal · experimentos · ferramentas");
 
+    // Marca no menu a página atual (o loader.js faz o mesmo sem build).
+    const section = "/" + (pagePathFor(relativePath).split("/")[1] || "");
     return sharedHeader
         .replace(/\{\{pageTitle\}\}/g, title)
-        .replace(/\{\{pageSubtitle\}\}/g, subtitle);
+        .replace(/\{\{pageSubtitle\}\}/g, subtitle)
+        .replace(new RegExp(`(<a href="${section === "/" ? "/" : section + "/"}")`), '$1 aria-current="page"');
 }
 
 function inlineSiteShell(relativePath, content) {
@@ -198,7 +201,9 @@ async function build() {
             const minified = await minifyHTML(content, {
                 collapseWhitespace: true,
                 removeComments: true,
-                removeRedundantAttributes: true,
+                // Desligado: apagaria type="text" dos campos, e o CSS/JS
+                // seleciona por input[type=text].
+                removeRedundantAttributes: false,
                 removeScriptTypeAttributes: true,
                 removeStyleLinkTypeAttributes: true,
                 useShortDoctype: true,
@@ -213,7 +218,10 @@ async function build() {
             const CleanCSS = require("clean-css");
 
             const minified = new CleanCSS({
-                level: 2
+                level: 2,
+                // mantém @import "../styles.css" como está (o ubx usa); tentar
+                // embuti-lo falhava e o arquivo saía sem minificar
+                inline: ["none"]
             }).minify(content);
 
             if (minified.errors.length > 0) {

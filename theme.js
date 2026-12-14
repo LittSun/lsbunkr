@@ -21,10 +21,11 @@ function saveTheme(theme) {
   }
 }
 
-function applyTheme(theme) {
+function applyTheme(theme, persist) {
   const isLight = theme === LIGHT;
   document.documentElement.classList.toggle(LIGHT, isLight);
-  saveTheme(isLight ? LIGHT : DARK);
+  // Só grava quando a pessoa escolhe; até lá, segue o tema do sistema.
+  if (persist) saveTheme(isLight ? LIGHT : DARK);
 
   document.querySelectorAll('[data-theme-toggle]').forEach(btn => {
     btn.textContent = isLight ? 'Modo escuro' : 'Modo claro';
@@ -33,7 +34,7 @@ function applyTheme(theme) {
 }
 
 function toggleTheme() {
-  applyTheme(document.documentElement.classList.contains(LIGHT) ? DARK : LIGHT);
+  applyTheme(document.documentElement.classList.contains(LIGHT) ? DARK : LIGHT, true);
 }
 
 function bindThemeToggles() {
@@ -49,4 +50,13 @@ window.addEventListener('DOMContentLoaded', () => {
   bindThemeToggles();
 });
 
-window.addEventListener('site-shell-ready', bindThemeToggles);
+window.addEventListener('site-shell-ready', () => {
+  applyTheme(document.documentElement.classList.contains(LIGHT) ? LIGHT : DARK);
+  bindThemeToggles();
+});
+
+// Sem escolha salva, acompanha a troca de tema do sistema com a página aberta.
+window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+  try { if (localStorage.getItem(THEME_KEY)) return; } catch (e) {}
+  applyTheme(getPreferredTheme());
+});

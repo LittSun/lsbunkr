@@ -21,10 +21,15 @@ const history = [];
 let mode = 'hms2s';
 let lastKey = '';
 const MAX_CALC_ROWS = 8;
+const MODE_KEY = 'timetools-modo';
+const HISTORY_DELAY = 1200; // ms parado antes de ir para o histórico
+let historyTimer = null;
+const round3 = n => Math.round(n * 1000) / 1000;
 
 function updateMode(button) {
   modeButtons.forEach(btn => btn.classList.toggle('active', btn === button));
   mode = button.dataset.mode;
+  try { localStorage.setItem(MODE_KEY, mode); } catch (e) {}
   panels.hms2s.style.display = mode === 'hms2s' ? 'block' : 'none';
   panels.s2hms.style.display = mode === 's2hms' ? 'block' : 'none';
   panels.calc.style.display = mode === 'calc' ? 'block' : 'none';
@@ -40,7 +45,7 @@ function calcHms2s() {
     return;
   }
 
-  const total = h * 3600 + m * 60 + s;
+  const total = round3(h * 3600 + m * 60 + s);
   setResult(resultHms, total, 'segundos');
   const label = [h ? `${h}h` : '', m ? `${m}m` : '', s ? `${s}s` : '']
     .filter(Boolean)
@@ -64,7 +69,7 @@ function calcS2hms() {
 
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
+  const s = round3(total % 60);
   const parts = [];
   if (h) parts.push(`${h}h`);
   if (m) parts.push(`${m}m`);
@@ -202,6 +207,7 @@ function setResult(box, value, unit) {
   const vEl = box.querySelector('.result-value');
   let uEl = box.querySelector('.result-unit');
   if (value === null || value === undefined) {
+    clearTimeout(historyTimer); // campo esvaziado: descarta o que ia para o histórico
     vEl.textContent = '—';
     if (uEl) uEl.textContent = '';
     box.classList.add('empty');
@@ -220,31 +226,39 @@ function setResult(box, value, unit) {
 }
 
 function copyText(text, btn) {
-  navigator.clipboard.writeText(text).then(() => {
-    btn.textContent = 'Copiado!';
+  const done = label => {
+    btn.textContent = label;
     btn.classList.add('copied');
     setTimeout(() => {
       btn.textContent = 'Copiar';
       btn.classList.remove('copied');
     }, 1500);
-  });
+  };
+  navigator.clipboard.writeText(text).then(() => done('Copiado!'), () => done('Não copiou'));
 }
 
+/* O histórico só recebe o valor depois que a pessoa para de digitar;
+   antes, cada tecla ("1", "12", "123"…) virava uma entrada. */
 function addHistory(from, to, clickFn) {
-  const key = `${from}→${to}`;
-  if (key === lastKey) return;
-  lastKey = key;
-  history.unshift({ from, to, clickFn });
-  if (history.length > 6) history.pop();
-  renderHistory();
+  clearTimeout(historyTimer);
+  historyTimer = setTimeout(() => {
+    const key = `${from}→${to}`;
+    if (key === lastKey) return;
+    lastKey = key;
+    history.unshift({ from, to, clickFn });
+    if (history.length > 6) history.pop();
+    renderHistory();
+  }, HISTORY_DELAY);
 }
 
 function renderHistory() {
   historyWrap.style.display = history.length ? '' : 'none';
   historyList.innerHTML = '';
   history.forEach(({ from, to, clickFn }) => {
-    const item = document.createElement('div');
+    const item = document.createElement('button');
+    item.type = 'button';
     item.className = 'history-item';
+    item.title = 'Usar de novo';
     item.innerHTML = `
       <span class="hi-from">${from}</span>
       <span class="hi-arrow">→</span>
@@ -296,5 +310,7 @@ document.addEventListener('DOMContentLoaded', () => {
     copyText(val, document.getElementById('copy-calc'));
   });
 
-  updateMode(document.querySelector('.toggle-btn.active'));
+  let saved = null;
+  try { saved = localStorage.getItem(MODE_KEY); } catch (e) {}
+  updateMode(document.querySelector(`.toggle-btn[data-mode="${saved}"]`) || document.querySelector('.toggle-btn.active'));
 });

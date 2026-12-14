@@ -130,7 +130,7 @@
             </ul>
             <div id="about-panel">
                 <p>
-                    Ferramentas desenvolvido durante participação com o <a
+                    Ferramentas desenvolvidas durante a participação no <a
                         href="https://meta.wikimedia.org/wiki/Projeto_Mais_Teoria_da_Hist%C3%B3ria_na_Wiki"
                         title="Projeto Mais+ na MetaWiki">Projeto Mais+</a>.
                 </p>
@@ -147,14 +147,16 @@
     <script src="../theme.js"></script>
     <script src="script.js"></script>
     <script>
+        // Datas no fuso local (valueAsDate usaria UTC e, à noite, já marcaria amanhã).
+        const localYmd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
         const start = new Date();
         const end = new Date(start);
         end.setDate(end.getDate() + 6);
 
-        document.getElementById('date-start').valueAsDate = start;
-        document.getElementById('date-end').valueAsDate = end;
-        document.getElementById('date-start-wiki').valueAsDate = start;
-        document.getElementById('date-end-wiki').valueAsDate = end;
+        document.getElementById('date-start').value = localYmd(start);
+        document.getElementById('date-end').value = localYmd(end);
+        document.getElementById('date-start-wiki').value = localYmd(start);
+        document.getElementById('date-end-wiki').value = localYmd(end);
     </script>
 </body>
 

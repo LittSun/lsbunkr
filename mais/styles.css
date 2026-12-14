@@ -86,6 +86,7 @@
 }
 
 input[type="date"],
+input[type="text"],
 select {
   width: 100%;
   font-family: var(--font);
@@ -111,11 +112,13 @@ select {
 }
 
 :root.light input[type="date"],
+:root.light input[type="text"],
 :root.light select {
   color-scheme: light;
 }
 
 input[type="date"]:focus,
+input[type="text"]:focus,
 select:focus {
   outline: none;
   border-color: var(--accent);
@@ -129,6 +132,52 @@ select:hover {
 select option {
   background: var(--panel-2);
   color: var(--text);
+}
+
+/* Seletor de CSV: o rótulo faz as vezes de botão; o campo nativo fica escondido
+   (mas continua acessível pelo teclado). */
+input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.file-input-label {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  width: fit-content;
+  padding: .5rem .9rem;
+  border: 1px dashed var(--border-2);
+  border-radius: var(--rad-md);
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.file-input-label:hover,
+input[type="file"]:focus-visible + .file-input-label,
+.file-input-label:has(+ input[type="file"]:focus-visible) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.file-input-label.has-file {
+  border-style: solid;
+  color: var(--success, var(--accent));
+}
+
+.pagepile-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: stretch;
+}
+
+.pagepile-row input {
+  flex: 1 1 10rem;
+  min-width: 0;
 }
 
 .status-text {
