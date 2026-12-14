@@ -535,26 +535,37 @@ function drawAdoption() {
 			'<td class="num">' + (r.last ? (r.novos ? '<span class="small">cedo para saber</span>' : '') : r.novos ? fmt(r.voltaram) + ' <span class="small">' + Math.round(r.voltaram / r.novos * 100) + '%</span>' : '') + '</td></tr>').join('') + '</tbody>';
 }
 
-/* ---------- destino das propostas de eliminação ---------- */
-/* Páginas que receberam ER, ESR ou PE pelo Ronda no período e como estão agora. */
-const ELIM_TPL = ['ER', 'ESR', 'ESR-banda', 'ESR-bio', 'ESR-matrad', 'ESR-arquivo', 'ESR-SIW', 'Apagar4', 'Apagar'].map(t => 'Template:' + t).join('|');
-const elimType = c => /semirr|\bESR/i.test(c) ? 'ESR' : /consenso|\bPE\b|\bapagar/i.test(c) ? 'PE' : /rápida|\bER\b/i.test(c) ? 'ER' : null;
-const ELIM_TYPES = [['ER', 'ER (rápida)'], ['ESR', 'ESR (semirrápida)'], ['PE', 'PE (consenso)']];
-const FATES = [['eliminada', 'Eliminadas', 'Não existem e foram eliminadas depois da proposta'], ['marcada', 'Ainda marcadas', 'Ainda têm ER, ESR ou Apagar'],
+/* ---------- destino das propostas de eliminação por consenso ---------- */
+/* Só PE: a discussão Wikipédia:Páginas para eliminar/<página> criada pelo Ronda continua
+   existindo depois que a página é eliminada. ER e ESR ficam de fora porque, eliminada a
+   página, a edição que a marcou some das contribuições públicas (só as recusadas sobrariam). */
+const PE_TPL = ['Apagar', 'Apagar4'].map(t => 'Template:' + t).join('|');
+const FATES = [['eliminada', 'Eliminadas', 'Não existem e foram eliminadas depois da proposta'], ['marcada', 'Ainda marcadas', 'Ainda têm a marcação Apagar (discussão em andamento)'],
 	['mantida', 'Mantidas', 'Existem sem a marcação'], ['redir', 'Redirecionadas', 'Viraram redirecionamento'],
 	['sumiu', 'Sumiram', 'Não existem, mas não há eliminação registrada depois da proposta (ex.: movidas sem redirecionamento)']];
+const pePrefix = () => (state.ns[4] || 'Wikipédia') + ':Páginas para eliminar/';
+/* Página proposta a que a ação se refere, se for uma PE do Ronda. */
+function peTarget(a) {
+	if (a.kind !== 'edit') return null;
+	const pre = pePrefix();
+	if (a.ns === 4 && a.title.indexOf(pre) === 0) {
+		const t = a.title.slice(pre.length);
+		return /\/\d+$/.test(t) ? null : t; // "/1", "/2"… são discussões arquivadas
+	}
+	if (a.cat === 'eliminacao' && a.ns !== 3 && a.ns !== 4 && /consenso|\bPE\b|\bapagar/i.test(a.comment)) return a.title;
+	return null;
+}
 async function loadFates(run) {
 	const props = new Map();
-	state.actions.forEach(a => { // as ações vêm da mais recente para a mais antiga: vale a última proposta
-		if (a.kind !== 'edit' || a.cat !== 'eliminacao' || a.ns === 3 || a.ns === 4 || props.has(a.title)) return;
-		const type = elimType(a.comment);
-		if (type) props.set(a.title, { type, ts: a.ts, fate: null });
+	state.actions.forEach(a => { // da mais recente para a mais antiga: vale a última proposta
+		const t = peTarget(a);
+		if (t && !props.has(t)) props.set(t, { ts: a.ts, fate: null });
 	});
-	if (!props.size) { state.fates = props; state.fatesMsg = 'Nenhuma proposta de eliminação (ER, ESR ou PE) no período.'; drawFates(); return; }
+	if (!props.size) { state.fates = props; state.fatesMsg = 'Nenhuma proposta de eliminação por consenso no período.'; drawFates(); return; }
 	state.fatesMsg = 'Verificando ' + fmt(props.size) + (props.size === 1 ? ' página…' : ' páginas…'); drawFates();
 	const titles = [...props.keys()], missing = [];
 	for (let i = 0; i < titles.length; i += 50) {
-		const j = await api({ action: 'query', prop: 'info|templates', titles: titles.slice(i, i + 50).join('|'), tltemplates: ELIM_TPL, tllimit: 'max' });
+		const j = await api({ action: 'query', prop: 'info|templates', titles: titles.slice(i, i + 50).join('|'), tltemplates: PE_TPL, tllimit: 'max' });
 		if (run !== state.run) return;
 		const norm = new Map(((j.query && j.query.normalized) || []).map(n => [n.to, n.from]));
 		((j.query && j.query.pages) || []).forEach(p => {
@@ -567,7 +578,7 @@ async function loadFates(run) {
 		});
 	}
 	// página que não existe mais: eliminada se houver eliminação depois da proposta
-	await pool(missing.slice(0, 300), 4, async t => {
+	await pool(missing, 4, async t => {
 		if (run !== state.run) return;
 		const j = await api({ action: 'query', list: 'logevents', letype: 'delete', letitle: t, lelimit: 5, leprop: 'timestamp|type' });
 		const o = props.get(t);
@@ -581,19 +592,15 @@ function drawFates() {
 	const F = state.fates;
 	const all = F ? [...F.values()].filter(o => o.fate) : [];
 	if (!all.length) { $('destinoNote').textContent = state.fatesMsg || ''; $('destino').innerHTML = ''; return; }
-	const n = (type, fate) => all.filter(o => (!type || o.type === type) && (!fate || o.fate === fate)).length;
-	const cell = (type, fate, tot) => {
-		const c = n(type, fate), key = 'f:' + type + ':' + fate;
+	const tot = all.length;
+	const cell = fate => {
+		const c = fate ? all.filter(o => o.fate === fate).length : tot, key = 'f:' + fate;
 		return '<td class="num' + (state.filter === key ? ' sel' : '') + '"' + (c ? ' data-fkey="' + esc(key) + '" tabindex="0"' : '') + '>' +
 			(c ? fmt(c) + (fate ? ' <span class="small">' + Math.round(c / tot * 100) + '%</span>' : '') : '') + '</td>';
 	};
-	const types = ELIM_TYPES.filter(([t]) => n(t, ''));
-	$('destinoNote').textContent = fmt(all.length) + (all.length === 1 ? ' página proposta' : ' páginas propostas') + ' para eliminação com o Ronda no período, com a situação de agora. Clique num número para ver as páginas.';
-	$('destino').innerHTML = '<thead><tr><th>Tipo</th><th class="num">Propostas</th>' + FATES.map(([, l, t]) => '<th class="num" title="' + esc(t) + '">' + l + '</th>').join('') + '</tr></thead><tbody>' +
-		types.concat(types.length > 1 ? [['', 'Total']] : []).map(([t, l]) => {
-			const tot = n(t, '');
-			return '<tr><td>' + l + '</td>' + cell(t, '', tot) + FATES.map(([f]) => cell(t, f, tot)).join('') + '</tr>';
-		}).join('') + '</tbody>';
+	$('destinoNote').textContent = fmt(tot) + (tot === 1 ? ' página proposta' : ' páginas propostas') + ' para eliminação por consenso com o Ronda no período (inclusive as adicionais de propostas conjuntas), com a situação de agora. Clique num número para ver as ações.';
+	$('destino').innerHTML = '<thead><tr><th class="num">Propostas</th>' + FATES.map(([, l, t]) => '<th class="num" title="' + esc(t) + '">' + l + '</th>').join('') + '</tr></thead><tbody>' +
+		'<tr>' + cell('') + FATES.map(([f]) => cell(f)).join('') + '</tr></tbody>';
 }
 
 /* ---------- filtro por clique ---------- */
@@ -610,9 +617,9 @@ function filterFor(key) {
 		case 'u': return { label: v, test: a => a.user === v };
 		case 'h': { const [d, h] = v.split(':').map(Number); return { label: WD[d] + ', ' + h + 'h', test: a => a.w.getDay() === d && a.w.getHours() === h }; }
 		case 'f': {
-			const [type, fate] = v.split(':'), F = state.fates || new Map();
-			const what = fate ? FATES.find(x => x[0] === fate)[1].toLowerCase() : 'propostas';
-			return { label: (type ? type + ' ' : 'eliminação, ') + what, test: a => { const o = F.get(a.title); return !!o && a.kind === 'edit' && a.cat === 'eliminacao' && (!type || o.type === type) && (!fate || o.fate === fate); } };
+			const F = state.fates || new Map();
+			return { label: 'PE, ' + (v ? FATES.find(x => x[0] === v)[1].toLowerCase() : 'propostas'),
+				test: a => { const t = peTarget(a), o = t && F.get(t); return !!o && (!v || o.fate === v); } };
 		}
 	}
 	return null;
