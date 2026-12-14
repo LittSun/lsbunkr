@@ -31,23 +31,40 @@ const WD = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
 let state = { actions: [], ns: {}, wiki: '', tag: '', installs: [], hitcount: null, from: null, to: null, sortKey: 'total' };
 
+/* ---------- escala dos gráficos ---------- */
+/* "Usar escala logarítmica" vale para todos os gráficos (barras por dia, mapa de horários
+   e barras de tipo/domínio/páginas). Em vez de v/máx, cada medida usa log(1+v)/log(1+máx),
+   o que espalha os valores baixos quando há um pico isolado. Números e % continuam reais. */
+const LOG_KEY = 'ronda-escala-log';
+let LOG = false;
+try {
+	const v = localStorage.getItem(LOG_KEY);
+	// herda as opções separadas que existiram antes (mapa / gráfico por dia)
+	LOG = v !== null ? v === '1' : (localStorage.getItem('ronda-mapa-log') === '1' || localStorage.getItem('ronda-barras-log') === '1');
+} catch (e) {}
+{
+	const e = new URLSearchParams(location.search).get('escala');
+	if (e) LOG = e === 'log';
+}
+const scale = (v, max) => max <= 0 ? 0 : LOG ? Math.log1p(v) / Math.log1p(max) : v / max;
+// Controle procurado com ?. : se um HTML antigo (em cache) vier junto com este script,
+// a página funciona sem ele em vez de parar com erro.
+if ($('logScale')) $('logScale').checked = LOG;
+$('logScale')?.addEventListener('change', () => {
+	LOG = $('logScale').checked;
+	try { localStorage.setItem(LOG_KEY, LOG ? '1' : '0'); } catch (e) {}
+	try {
+		const u = new URL(location.href);
+		if (LOG) u.searchParams.set('escala', 'log'); else u.searchParams.delete('escala');
+		history.replaceState(null, '', u);
+	} catch (e) {}
+	if (!$('out').hidden) render(); // só redesenha: os dados carregados são os mesmos
+});
+
 /* ---------- mapa de horários ---------- */
 /* Intensidade contínua: cada célula mistura a cor das edições com o fundo na proporção
-   do seu total em relação à célula mais movimentada. Na escala logarítmica a proporção é
-   log(1+n)/log(1+máx), o que espalha os valores baixos quando há um pico isolado. */
-const HEAT_LOG_KEY = 'ronda-mapa-log';
-let heatLog = false;
-try { heatLog = localStorage.getItem(HEAT_LOG_KEY) === '1'; } catch (e) {}
-// Os controles opcionais são procurados com ?. : se um HTML antigo (em cache) vier
-// junto com este script, a página funciona sem eles em vez de parar com erro.
-if ($('heatLog')) $('heatLog').checked = heatLog;
-$('heatLog')?.addEventListener('change', () => {
-	heatLog = $('heatLog').checked;
-	try { localStorage.setItem(HEAT_LOG_KEY, heatLog ? '1' : '0'); } catch (e) {}
-	if (state.heatA) renderHeat();
-});
+   do seu total em relação à célula mais movimentada (ou do log, na escala logarítmica). */
 function renderHeat() {
-	if ($('heatScale')) $('heatScale').hidden = !!state.perPerson;
 	if (state.perPerson) {
 		$('heat').innerHTML = '<p class="heat-off">Os horários não aparecem em consultas filtradas por usuário. Sem filtro, o mapa mostra o uso do Ronda por todos.</p>';
 		return;
@@ -55,12 +72,11 @@ function renderHeat() {
 	const H = Array.from({ length: 7 }, () => Array(24).fill(0));
 	state.heatA.forEach(a => H[a.w.getDay()][a.w.getHours()]++);
 	const hmax = Math.max(1, ...H.flat());
-	const share = n => heatLog ? Math.log1p(n) / Math.log1p(hmax) : n / hmax;
 	let h = '<span></span>' + Array.from({ length: 24 }, (_, i) => '<span class="hl" style="text-align:center">' + (i % 6 === 0 ? i + 'h' : '') + '</span>').join('');
 	[1, 2, 3, 4, 5, 6, 0].forEach(d => {
 		h += '<span class="hl">' + WD[d] + '</span>' + H[d].map((n, hr) => {
 			// células com ação nunca somem: no mínimo 8% da cor
-			const pct = n === 0 ? 0 : Math.round(8 + 92 * share(n));
+			const pct = n === 0 ? 0 : Math.round(8 + 92 * scale(n, hmax));
 			return '<div style="--i:' + pct + '%" title="' + WD[d] + ' ' + hr + 'h: ' + fmt(n) + (n === 1 ? ' ação' : ' ações') + '"></div>';
 		}).join('');
 	});
@@ -187,6 +203,7 @@ async function load() {
 		if ($('ate').value && $('ate').value !== todayYmd()) q.set('ate', $('ate').value);
 	}
 	if (UTC) q.set('fuso', 'utc');
+	if (LOG) q.set('escala', 'log');
 	try { history.replaceState(null, '', String(q) ? '?' + q : location.pathname); } catch (e) {}
 
 	$('go').disabled = true;
@@ -375,7 +392,7 @@ function rows(el, items, total) {
 	if (!items.length) { el.innerHTML = '<div class="empty">Sem dados.</div>'; return; }
 	const max = Math.max(...items.map(i => i.n));
 	el.innerHTML = items.map(i => '<div class="row"><span class="lab" title="' + esc(i.label) + '">' + (i.html || esc(i.label)) + '</span>' +
-		'<span class="bar"><i style="width:' + (i.n / max * 100).toFixed(1) + '%;background:' + i.color + '"></i></span>' +
+		'<span class="bar"><i style="width:' + (scale(i.n, max) * 100).toFixed(1) + '%;background:' + i.color + '"></i></span>' +
 		'<span class="num">' + fmt(i.n) + (total ? ' <span class="small">' + Math.round(i.n / total * 100) + '%</span>' : '') + '</span></div>').join('');
 }
 
@@ -391,17 +408,8 @@ $('users').addEventListener('click', e => { const th = e.target.closest('th[data
 
 /* ---------- gráfico de barras ---------- */
 const svg = $('bars'), tip = $('tip');
-/* Escala logarítmica do gráfico: a altura da barra é log(1+total)/log(1+topo); as partes
+/* Na escala logarítmica a altura da barra é log(1+total)/log(1+topo); as partes
    (edições e registros) dividem essa altura na proporção de cada uma no total do dia. */
-const BARS_LOG_KEY = 'ronda-barras-log';
-let barsLog = false;
-try { barsLog = localStorage.getItem(BARS_LOG_KEY) === '1'; } catch (e) {}
-if ($('barsLog')) $('barsLog').checked = barsLog;
-$('barsLog')?.addEventListener('change', () => {
-	barsLog = $('barsLog').checked;
-	try { localStorage.setItem(BARS_LOG_KEY, barsLog ? '1' : '0'); } catch (e) {}
-	drawBars();
-});
 function drawBars() {
 	const S = state.series || [];
 	const W = svg.clientWidth, H = svg.clientHeight;
@@ -410,11 +418,10 @@ function drawBars() {
 	const max = Math.max(1, ...S.map(s => s.edit + s.log));
 	const step = Math.pow(10, Math.floor(Math.log10(max))), nice = Math.ceil(max / step) * step;
 	const iw = W - m.l - m.r, ih = H - m.t - m.b, bw = iw / S.length, gap = bw > 6 ? Math.min(4, bw * 0.2) : 0.5;
-	const frac = v => barsLog ? Math.log1p(v) / Math.log1p(nice) : v / nice;
-	const y = v => m.t + ih - frac(v) * ih;
+	const y = v => m.t + ih - scale(v, nice) * ih;
 	let g = '';
 	let ticks = narrow ? [0, nice] : [0, nice / 2, nice];
-	if (barsLog) {
+	if (LOG) {
 		// 0, 1, 10, 100… até o topo (no celular, só 0 e o topo)
 		ticks = [0];
 		if (!narrow) for (let p = 1; p < nice; p *= 10) ticks.push(p);

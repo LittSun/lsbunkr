@@ -50,6 +50,9 @@
             <button type="button" data-tz="utc" aria-pressed="false">UTC</button>
           </div>
         </div>
+        <div class="field">Gráficos
+          <label class="check check-f"><input type="checkbox" id="logScale"> Usar escala logarítmica</label>
+        </div>
         <button class="go" id="go" type="submit">Carregar</button>
       </div>
       <div id="status" class="status-text" role="status" aria-live="polite"></div>
@@ -65,7 +68,6 @@
           <span><i style="background:var(--ed)"></i>Edições</span>
           <span><i style="background:var(--lg)"></i>Registros (eliminações, bloqueios, proteções…)</span>
         </div>
-        <label class="check"><input type="checkbox" id="barsLog"> Ver escala logarítmica</label>
         <div class="fig" id="fig"><svg id="bars" role="img" aria-label="Ações por período"></svg><div id="tip"></div></div>
       </section>
 
@@ -78,7 +80,6 @@
         <section class="panel">
           <h2>Quando</h2>
           <p class="note" id="heatNote">Ações por dia da semana e hora (fuso do navegador).</p>
-          <label class="check" id="heatScale"><input type="checkbox" id="heatLog"> Ver escala logarítmica</label>
           <div class="heat" id="heat"></div>
         </section>
       </div>

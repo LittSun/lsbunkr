@@ -430,6 +430,33 @@ button.go {
   display: none;
 }
 
+/* dentro do formulário: mesma altura dos outros campos */
+.field:has(.check-f) {
+  width: auto;
+}
+
+.field .check-f input {
+  width: 1.05rem;
+  height: 1.05rem;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+.check-f {
+  white-space: nowrap;
+}
+
+.check-f {
+  min-height: 42px;
+  margin-top: 0;
+  font-size: .9rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--text);
+}
+
 .check input {
   accent-color: var(--ed);
   margin: 0;
