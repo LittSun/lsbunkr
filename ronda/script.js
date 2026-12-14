@@ -38,14 +38,16 @@ let state = { actions: [], ns: {}, wiki: '', tag: '', installs: [], hitcount: nu
 const HEAT_LOG_KEY = 'ronda-mapa-log';
 let heatLog = false;
 try { heatLog = localStorage.getItem(HEAT_LOG_KEY) === '1'; } catch (e) {}
-$('heatLog').checked = heatLog;
-$('heatLog').addEventListener('change', () => {
+// Os controles opcionais são procurados com ?. : se um HTML antigo (em cache) vier
+// junto com este script, a página funciona sem eles em vez de parar com erro.
+if ($('heatLog')) $('heatLog').checked = heatLog;
+$('heatLog')?.addEventListener('change', () => {
 	heatLog = $('heatLog').checked;
 	try { localStorage.setItem(HEAT_LOG_KEY, heatLog ? '1' : '0'); } catch (e) {}
 	if (state.heatA) renderHeat();
 });
 function renderHeat() {
-	$('heatScale').hidden = !!state.perPerson;
+	if ($('heatScale')) $('heatScale').hidden = !!state.perPerson;
 	if (state.perPerson) {
 		$('heat').innerHTML = '<p class="heat-off">Os horários não aparecem em consultas filtradas por usuário. Sem filtro, o mapa mostra o uso do Ronda por todos.</p>';
 		return;
@@ -112,7 +114,7 @@ function clearPreset() {
 presetBtns.forEach(b => b.addEventListener('click', () => { setPreset(Number(b.dataset.d)); load(); }));
 ['de', 'ate'].forEach(id => $(id).addEventListener('change', clearPreset));
 // O "Hoje" do seletor nativo usa sempre o fuso do navegador; este usa o fuso escolhido.
-$('hoje').addEventListener('click', () => { $('ate').value = todayYmd(); clearPreset(); });
+$('hoje')?.addEventListener('click', () => { $('ate').value = todayYmd(); clearPreset(); });
 
 if (qs.get('wiki')) $('wiki').value = qs.get('wiki');
 if (qs.get('etiqueta')) $('tag').value = qs.get('etiqueta');
@@ -394,8 +396,8 @@ const svg = $('bars'), tip = $('tip');
 const BARS_LOG_KEY = 'ronda-barras-log';
 let barsLog = false;
 try { barsLog = localStorage.getItem(BARS_LOG_KEY) === '1'; } catch (e) {}
-$('barsLog').checked = barsLog;
-$('barsLog').addEventListener('change', () => {
+if ($('barsLog')) $('barsLog').checked = barsLog;
+$('barsLog')?.addEventListener('change', () => {
 	barsLog = $('barsLog').checked;
 	try { localStorage.setItem(BARS_LOG_KEY, barsLog ? '1' : '0'); } catch (e) {}
 	drawBars();
