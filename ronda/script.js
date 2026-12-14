@@ -389,6 +389,17 @@ $('users').addEventListener('click', e => { const th = e.target.closest('th[data
 
 /* ---------- gráfico de barras ---------- */
 const svg = $('bars'), tip = $('tip');
+/* Escala logarítmica do gráfico: a altura da barra é log(1+total)/log(1+topo); as partes
+   (edições e registros) dividem essa altura na proporção de cada uma no total do dia. */
+const BARS_LOG_KEY = 'ronda-barras-log';
+let barsLog = false;
+try { barsLog = localStorage.getItem(BARS_LOG_KEY) === '1'; } catch (e) {}
+$('barsLog').checked = barsLog;
+$('barsLog').addEventListener('change', () => {
+	barsLog = $('barsLog').checked;
+	try { localStorage.setItem(BARS_LOG_KEY, barsLog ? '1' : '0'); } catch (e) {}
+	drawBars();
+});
 function drawBars() {
 	const S = state.series || [];
 	const W = svg.clientWidth, H = svg.clientHeight;
@@ -397,15 +408,23 @@ function drawBars() {
 	const max = Math.max(1, ...S.map(s => s.edit + s.log));
 	const step = Math.pow(10, Math.floor(Math.log10(max))), nice = Math.ceil(max / step) * step;
 	const iw = W - m.l - m.r, ih = H - m.t - m.b, bw = iw / S.length, gap = bw > 6 ? Math.min(4, bw * 0.2) : 0.5;
-	const y = v => m.t + ih - v / nice * ih;
+	const frac = v => barsLog ? Math.log1p(v) / Math.log1p(nice) : v / nice;
+	const y = v => m.t + ih - frac(v) * ih;
 	let g = '';
-	const ticks = narrow ? [0, nice] : [0, nice / 2, nice];
+	let ticks = narrow ? [0, nice] : [0, nice / 2, nice];
+	if (barsLog) {
+		// 0, 1, 10, 100… até o topo (no celular, só 0 e o topo)
+		ticks = [0];
+		if (!narrow) for (let p = 1; p < nice; p *= 10) ticks.push(p);
+		ticks.push(nice);
+	}
 	ticks.forEach(v => { g += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--line)"/>' +
 		'<text x="' + (m.l - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="11" fill="var(--mute)">' + fmt(v) + '</text>'; });
 	const every = Math.ceil(S.length / (narrow ? 4 : 8));
 	S.forEach((s, i) => {
 		const x = m.l + i * bw + gap / 2, w = Math.max(1, bw - gap), r = Math.min(4, w / 2);
-		const ye = y(s.edit), yl = y(s.edit + s.log);
+		// topo da pilha pela escala; a divisão entre as partes é proporcional ao total
+		const yl = y(s.edit + s.log), ye = y(0) - (y(0) - yl) * (s.edit / ((s.edit + s.log) || 1));
 		if (s.edit) g += '<path d="' + topRounded(x, ye, w, y(0) - ye, s.log ? 0 : r) + '" fill="var(--ed)"/>';
 		if (s.log) g += '<path d="' + topRounded(x, yl, w, ye - yl - (s.edit ? 2 : 0), r) + '" fill="var(--lg)"/>';
 		if (i % every === 0) g += '<text x="' + (x + w / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="var(--mute)">' + new Date(s.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + '</text>';
