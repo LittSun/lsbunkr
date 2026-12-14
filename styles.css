@@ -223,8 +223,19 @@ footer {
   color: var(--muted);
 }
 
-.site-shell-nav a:hover {
+.site-shell-nav a:hover,
+.site-shell-nav a[aria-current="page"] {
   color: var(--accent);
+}
+
+.site-shell-nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: .3em;
+}
+
+.tab-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .site-shell-actions {

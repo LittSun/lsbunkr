@@ -3,7 +3,7 @@ document.getElementById('csv-input').addEventListener('change', function (e) {
 	const label = document.getElementById('file-label');
 
 	if (!file) {
-		label.textContent = 'Escolher arquivo CSV com coluna \'username\'';
+		label.innerHTML = 'Escolher arquivo CSV com coluna <code>username</code>';
 		label.classList.remove('has-file');
 		return;
 	}
@@ -36,7 +36,7 @@ document.getElementById('csv-input-wiki').addEventListener('change', function (e
 	const label = document.getElementById('file-label-wiki');
 
 	if (!file) {
-		label.textContent = 'Escolher arquivo CSV com coluna \'username\'';
+		label.innerHTML = 'Escolher arquivo CSV com coluna <code>username</code>';
 		label.classList.remove('has-file');
 		return;
 	}
@@ -587,7 +587,7 @@ function exportToXlsx(rows, hasQids, hasPids, pagepileQidsList) {
 		}
 	}
 
-	const now = new Date().toISOString().slice(0, 10);
+	const now = new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD no fuso local
 	XLSX.writeFile(wb, `contribs-wikidata-${now}.xlsx`);
 }
 
@@ -641,7 +641,7 @@ function exportToXlsxWiki(rows, hasArticles, pagepileArticlesList) {
 		}
 	}
 
-	const now = new Date().toISOString().slice(0, 10);
+	const now = new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD no fuso local
 	XLSX.writeFile(wb, `contribs-wikipedia-${now}.xlsx`);
 }
 
@@ -856,4 +856,15 @@ document.addEventListener('DOMContentLoaded', function () {
 			}
 		});
 	}
+});
+// Enter no campo do PagePile carrega, como o botão ao lado.
+[['pagepile-id', 'pagepile-load-btn'], ['pagepile-id-wiki', 'pagepile-load-btn-wiki']].forEach(function (pair) {
+	var input = document.getElementById(pair[0]);
+	if (!input) return;
+	input.addEventListener('keydown', function (e) {
+		if (e.key !== 'Enter') return;
+		e.preventDefault();
+		var btn = document.getElementById(pair[1]);
+		if (btn && !btn.disabled) btn.click();
+	});
 });

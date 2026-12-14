@@ -161,6 +161,38 @@ function generateUserbox() {
 		id: id, info: info, idsize: idsize, infosize: infosize,
 		idlh: idlh, infolh: infolh, idop: idop, infoop: infoop,
 		idw: idw, idh: idh, fl: fl });
+	saveForm();
+}
+
+// ---------------------------------------------------------------------------
+// Rascunho salvo no navegador: recarregar a página não perde a userbox.
+// ---------------------------------------------------------------------------
+var FORM_KEY = 'ubx-rascunho';
+var formRestored = false;
+
+function saveForm() {
+	if (!formRestored) return; // não sobrescreve o rascunho antes de restaurá-lo
+	var data = { type: outputType };
+	document.querySelectorAll('[id^="f-"]').forEach(function (el) { data[el.id] = el.value; });
+	try { localStorage.setItem(FORM_KEY, JSON.stringify(data)); } catch (e) {}
+}
+
+function restoreForm() {
+	var data = null;
+	try { data = JSON.parse(localStorage.getItem(FORM_KEY) || 'null'); } catch (e) {}
+	if (data) {
+		Object.keys(data).forEach(function (id) {
+			if (id.indexOf('f-') !== 0) return;
+			setVal(id, data[id]);
+			var key = id.slice(2);
+			if (document.getElementById('cp-' + key) && /^#[0-9a-f]{6}$/i.test(data[id])) setCP('cp-' + key, data[id]);
+		});
+		if (data.type === 1) {
+			var btn = document.querySelector('.seg-btn[data-type="1"]');
+			if (btn) setType(1, btn);
+		}
+	}
+	formRestored = true;
 }
 
 /**
@@ -477,18 +509,21 @@ function generateCode(p) {
 
 function setType(t, btn) {
 	outputType = t;
-	document.querySelectorAll('.seg-btn').forEach(function (b) { b.classList.remove('active'); });
-	btn.classList.add('active');
+	// Há dois seletores de tipo (formulário e código): os dois ficam iguais.
+	document.querySelectorAll('.seg-btn').forEach(function (b) { b.classList.toggle('active', Number(b.dataset.type) === t); });
 	generateUserbox();
 }
 
 function copyCode() {
 	var txt = document.getElementById('code-out').textContent;
+	var btn = document.getElementById('copy-btn');
 	navigator.clipboard.writeText(txt).then(function () {
-		var btn = document.getElementById('copy-btn');
 		btn.classList.add('copied');
 		btn.textContent = '✓ Copiado!';
 		setTimeout(function () { btn.classList.remove('copied'); btn.textContent = 'Copiar'; }, 2000);
+	}, function () {
+		btn.textContent = 'Não copiou — selecione o código';
+		setTimeout(function () { btn.textContent = 'Copiar'; }, 2500);
 	});
 }
 
@@ -598,6 +633,7 @@ function csSnippetCopy(text) {
 document.addEventListener('DOMContentLoaded', function () {
 	buildSchemes();
 	buildCheatSheet();
+	restoreForm();
 	previewAll();
 	generateUserbox();
 
