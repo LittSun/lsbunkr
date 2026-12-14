@@ -193,7 +193,11 @@ async function build() {
                 .replace(/\{\{\s*BUILD_VERSION_LINK\s*\}\}/g, versionLink)
                 .replace(/\{\{\s*BUILD_VERSION\s*\}\}/g, versionLabel)
                 .replace(/\{\{\s*BUILD_COMMIT\s*\}\}/g, commit)
-                .replace(/\{\{\s*BUILD_DATE\s*\}\}/g, new Date(buildDate).toLocaleDateString("pt-BR"));
+                .replace(/\{\{\s*BUILD_DATE\s*\}\}/g, new Date(buildDate).toLocaleDateString("pt-BR"))
+                // Versiona os .js/.css locais (?v=commit): a cada deploy o navegador
+                // busca de novo e não junta HTML novo com script antigo (ou o contrário).
+                .replace(/(<(?:script|link)\b[^>]*?\b(?:src|href)=")((?!https?:|\/\/)[^"?#]+\.(?:js|css))(")/g,
+                    (m, pre, url, post) => `${pre}${url}?v=${commit}${post}`);
 
             const { minify: minifyHTML } =
                 require("html-minifier-terser");
