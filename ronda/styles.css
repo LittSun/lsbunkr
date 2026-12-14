@@ -127,6 +127,31 @@
   width: 11rem;
 }
 
+.field-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.field-head button.today {
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+  font: inherit;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.field-head button.today:hover {
+  text-decoration: underline;
+  transform: none;
+  background: none;
+}
+
 .field.grow {
   flex: 1 1 13rem;
 }

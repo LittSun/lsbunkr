@@ -13,6 +13,7 @@ let UTC = false;
 const toWall = d => UTC ? new Date(d.getTime() + d.getTimezoneOffset() * 6e4) : d;
 const toReal = w => UTC ? new Date(w.getTime() - w.getTimezoneOffset() * 6e4) : w;
 const tzLabel = () => UTC ? 'UTC' : 'fuso do navegador';
+const todayYmd = () => ymd(toWall(new Date()));
 const REVERT = ['mw-rollback', 'mw-undo', 'mw-manual-revert'];
 const EDIT_CATS = {
 	reversao: 'Reversões', aviso: 'Avisos e notificações', eliminacao: 'Propostas de eliminação',
@@ -42,6 +43,7 @@ showTz();
 tzBtns.forEach(b => b.addEventListener('click', () => {
 	const next = b.dataset.tz === 'utc';
 	if (next === UTC) return;
+	const oldToday = todayYmd(), oldRange = $('de').value + '|' + $('ate').value;
 	UTC = next;
 	try { localStorage.setItem('ronda-fuso', UTC ? 'utc' : 'local'); } catch (e) {}
 	showTz();
@@ -51,25 +53,41 @@ tzBtns.forEach(b => b.addEventListener('click', () => {
 		if (UTC) u.searchParams.set('fuso', 'utc'); else u.searchParams.delete('fuso');
 		history.replaceState(null, '', u);
 	} catch (e) {}
+	/* "Hoje" depende do fuso: um atalho de período, ou um "Até" que era o hoje do fuso
+	   anterior, passa a terminar no hoje do fuso novo — e aí é preciso consultar de novo. */
+	if (preset !== null) setPreset(preset);
+	else if ($('ate').value === oldToday) $('ate').value = todayYmd();
+	if ($('de').value + '|' + $('ate').value !== oldRange && state.loadedAt) { load(); return; }
 	if (!$('out').hidden) { render(); if (state.loadedAt && !$('status').classList.contains('err')) statusDone(); }
 }));
 const presetBtns = [...document.querySelectorAll('.presets button[data-d]')];
+/* Atalho de período ativo (nº de dias; 0 = tudo) ou null quando as datas são escolhidas à mão.
+   O link guarda o atalho (?dias=N), não as datas, para que recarregar noutro dia ande junto. */
+let preset = null;
 function setPreset(days) {
+	preset = days;
 	presetBtns.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.d) === days)));
 	const today = toWall(new Date());
 	$('ate').value = ymd(today);
 	$('de').value = days ? ymd(new Date(today.getTime() - (days - 1) * DAY)) : '';
 }
+function clearPreset() {
+	preset = null;
+	presetBtns.forEach(b => b.setAttribute('aria-pressed', 'false'));
+}
 presetBtns.forEach(b => b.addEventListener('click', () => { setPreset(Number(b.dataset.d)); load(); }));
-['de', 'ate'].forEach(id => $(id).addEventListener('change', () => presetBtns.forEach(b => b.setAttribute('aria-pressed', 'false'))));
+['de', 'ate'].forEach(id => $(id).addEventListener('change', clearPreset));
+// O "Hoje" do seletor nativo usa sempre o fuso do navegador; este usa o fuso escolhido.
+$('hoje').addEventListener('click', () => { $('ate').value = todayYmd(); clearPreset(); });
 
 if (qs.get('wiki')) $('wiki').value = qs.get('wiki');
 if (qs.get('etiqueta')) $('tag').value = qs.get('etiqueta');
 if (qs.get('usuario')) $('usr').value = qs.get('usuario');
-if (qs.get('de') !== null || qs.get('ate')) {
-	presetBtns.forEach(b => b.setAttribute('aria-pressed', 'false'));
+if (/^\d+$/.test(qs.get('dias') || '')) setPreset(Number(qs.get('dias')));
+else if (qs.get('de') !== null || qs.get('ate')) {
+	clearPreset();
 	$('de').value = qs.get('de') || '';
-	$('ate').value = qs.get('ate') || ymd(toWall(new Date()));
+	$('ate').value = qs.get('ate') || todayYmd(); // sem "ate" no link = até hoje
 } else setPreset(30);
 
 function statusDone() {
@@ -126,9 +144,14 @@ async function load() {
 	if (state.wiki !== 'pt.wikipedia.org') q.set('wiki', state.wiki);
 	if (state.tag !== 'Ronda') q.set('etiqueta', state.tag);
 	if (onlyUsers.length) q.set('usuario', onlyUsers.join('|'));
-	q.set('de', $('de').value); q.set('ate', $('ate').value);
+	if (preset !== null) { if (preset !== 30) q.set('dias', preset); }
+	else {
+		q.set('de', $('de').value);
+		// terminar hoje fica implícito, para o link continuar valendo nos dias seguintes
+		if ($('ate').value && $('ate').value !== todayYmd()) q.set('ate', $('ate').value);
+	}
 	if (UTC) q.set('fuso', 'utc');
-	try { history.replaceState(null, '', '?' + q); } catch (e) {}
+	try { history.replaceState(null, '', String(q) ? '?' + q : location.pathname); } catch (e) {}
 
 	$('go').disabled = true;
 	const actions = [];
