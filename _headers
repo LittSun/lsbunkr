@@ -1,0 +1,27 @@
+# Cabeçalhos HTTP do Cloudflare Pages (https://developers.cloudflare.com/pages/configuration/headers/).
+# O build.js troca {{CSP_SCRIPT_HASHES}} pelos hashes dos scripts embutidos no HTML.
+
+# CSP em modo de observação: violações aparecem no console, nada é bloqueado.
+# Depois de uma semana sem violações, trocar o nome do cabeçalho para
+# Content-Security-Policy (sem -Report-Only).
+/*
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' {{CSP_SCRIPT_HASHES}}; style-src 'self' 'unsafe-inline' https://pt.wikipedia.org; font-src 'self'; img-src 'self' data: https://upload.wikimedia.org; connect-src 'self' https://*.wikipedia.org https://*.wikimedia.org https://*.wikidata.org https://*.wiktionary.org https://*.wikibooks.org https://*.wikiquote.org https://*.wikisource.org https://*.wikinews.org https://*.wikiversity.org https://*.wikivoyage.org https://*.wikifunctions.org https://*.mediawiki.org https://pagepile.toolforge.org https://raw.githubusercontent.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+
+# .js e .css são versionados pelo build (?v=commit): podem ficar em cache por um ano.
+/*.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.css
+  Cache-Control: public, max-age=31536000, immutable
+
+# Imagens, fontes e outros arquivos sem versão no endereço: uma semana.
+/assets/*
+  Cache-Control: public, max-age=604800
+
+/*.png
+  Cache-Control: public, max-age=604800
+
+/favicon.ico
+  Cache-Control: public, max-age=604800

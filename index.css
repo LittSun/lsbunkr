@@ -6,14 +6,6 @@ header {
   gap: 1.5rem;
 }
 
-.logo {
-  width: 64px !important;
-  max-width: 64px !important;
-  min-width: 64px !important;
-  height: auto !important;
-  object-fit: contain !important;
-}
-
 h1 {
   font-size: clamp(2.5rem, 6vw, 5rem);
   letter-spacing: -0.05em;
@@ -98,75 +90,4 @@ main {
 
 .card:has(a:focus-visible) {
   border-color: var(--accent);
-}
-
-#clouds-bg {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.cloud {
-  position: absolute;
-  background: radial-gradient(ellipse at center, rgba(255, 255, 255, .12), transparent 70%);
-  border-radius: 50%;
-  filter: blur(8px);
-  opacity: .5;
-}
-
-:root.light .cloud {
-  background: radial-gradient(ellipse at center, rgba(255, 255, 255, .55), transparent 70%);
-  opacity: .7;
-}
-
-.cloud-1 {
-  width: 340px;
-  height: 90px;
-  top: 8%;
-  left: -20%;
-  animation: drift-right 140s linear infinite;
-}
-
-.cloud-2 {
-  width: 220px;
-  height: 60px;
-  top: 22%;
-  left: -15%;
-  animation: drift-right 95s linear infinite;
-  animation-delay: -30s;
-}
-
-.cloud-3 {
-  width: 400px;
-  height: 110px;
-  top: 55%;
-  left: -25%;
-  animation: drift-right 170s linear infinite;
-  animation-delay: -60s;
-}
-
-.cloud-4 {
-  width: 180px;
-  height: 50px;
-  top: 75%;
-  left: -10%;
-  animation: drift-right 110s linear infinite;
-  animation-delay: -15s;
-}
-
-@keyframes drift-right {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(140vw);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cloud {
-    animation: none;
-  }
 }

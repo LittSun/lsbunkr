@@ -1,5 +1,9 @@
-{
-new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
+/* Ronda — estatísticas de uso da etiqueta. Módulo: as variáveis daqui não
+   vazam para o escopo global (antes, o arquivo inteiro ficava num bloco { }). */
+import { api as mwApi, each as mwEach } from '../shared/js/mw-api.js';
+import { EDIT_CATS, classifyEdit, csvCell } from './classify.js';
+
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document.getElementById('out'),{childList:true,subtree:true});
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => n.toLocaleString('pt-BR');
@@ -14,11 +18,6 @@ const toWall = d => UTC ? new Date(d.getTime() + d.getTimezoneOffset() * 6e4) : 
 const toReal = w => UTC ? new Date(w.getTime() - w.getTimezoneOffset() * 6e4) : w;
 const tzLabel = () => UTC ? 'UTC' : 'fuso do navegador';
 const todayYmd = () => ymd(toWall(new Date()));
-const REVERT = ['mw-rollback', 'mw-undo', 'mw-manual-revert'];
-const EDIT_CATS = {
-	reversao: 'Reversões', aviso: 'Avisos e notificações', eliminacao: 'Propostas de eliminação',
-	marcacao: 'Marcações de manutenção', pedido: 'Pedidos (domínio Wikipédia)', criacao: 'Páginas criadas', outra: 'Outras edições'
-};
 const LOG_LABELS = {
 	'delete/delete': 'Eliminações', 'delete/restore': 'Restauros', 'delete/revision': 'Ocultações de revisão',
 	'delete/event': 'Ocultações de registro', 'suppress/revision': 'Supressões de revisão',
@@ -149,40 +148,10 @@ function statusDone() {
 function status(msg, err) { $('status').textContent = msg; $('status').className = err ? 'err' : ''; }
 
 /* ---------- API ---------- */
-async function api(params) {
-	const url = 'https://' + state.wiki + '/w/api.php?' + new URLSearchParams(Object.assign({ format: 'json', formatversion: '2', origin: '*' }, params));
-	for (let attempt = 0; ; attempt++) {
-		const r = await fetch(url);
-		if (r.ok) {
-			const j = await r.json();
-			if (j.error) throw new Error(j.error.info || j.error.code);
-			return j;
-		}
-		if (attempt >= 2 || (r.status !== 429 && r.status < 500)) throw new Error('HTTP ' + r.status);
-		await new Promise(res => setTimeout(res, 1500 * (attempt + 1)));
-	}
-}
-async function each(params, listKey, onBatch) {
-	let cont = {};
-	for (;;) {
-		const j = await api(Object.assign({}, params, cont));
-		onBatch((j.query && j.query[listKey]) || []);
-		if (!j.continue) break;
-		cont = j.continue;
-	}
-}
+// A API do wiki escolhido (só domínios da Wikimedia; ver shared/js/mw-api.js).
+const api = params => mwApi(state.wiki, params);
+const each = (params, listKey, onBatch) => mwEach(state.wiki, params, listKey, onBatch);
 const iso = d => d.toISOString().replace(/\.\d+Z$/, 'Z');
-
-function classifyEdit(e) {
-	const tags = e.tags || [], c = e.comment || '';
-	if (tags.some(t => REVERT.includes(t)) || /^(Revertidas|Revertid[ao]|Desfeit|Reversão|Desfazendo)/i.test(c)) return 'reversao';
-	if (e.ns === 3) return 'aviso';
-	if (/\b(ER|ESR)\b|eliminação|apagar|impugna|\bPE\b/i.test(c)) return 'eliminacao';
-	if (e.ns === 4) return 'pedido';
-	if (e.new) return 'criacao';
-	if (/manuten|esboço|fusão|redireciona|wikifica|sem[- ]fontes|\{\{/i.test(c)) return 'marcacao';
-	return 'outra';
-}
 
 /* Registros etiquetados num intervalo (instantes reais); quem aparecer entra em `users`. */
 async function fetchLogs(fromR, toR, onlyUsers, users, actions, progress) {
@@ -752,7 +721,7 @@ fetch('https://raw.githubusercontent.com/LittSun/Ronda/main/CHANGELOG.md').then(
 
 /* ---------- exportar ---------- */
 function csv() {
-	const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+	const q = csvCell;
 	return ['tipo,data_utc,usuario,pagina,categoria,resumo,id,desfeita_depois'].concat(state.actions.map(a =>
 		[a.kind === 'edit' ? 'edição' : 'registro', a.ts.toISOString(), a.user, a.title, a.label, a.comment, a.id,
 			a.kind === 'edit' ? (a.reverted ? 'sim' : 'não') : ''].map(q).join(','))).join('\n');
@@ -772,4 +741,3 @@ $('copy').addEventListener('click', e => copy(csv(), e.currentTarget));
 $('link').addEventListener('click', e => copy(location.href, e.currentTarget));
 
 load();
-}

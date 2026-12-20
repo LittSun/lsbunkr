@@ -12,9 +12,8 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Mais+ • lsbunkr" />
     <meta name="twitter:description" content="Ferramentas para o Projeto Mais+." />
-    <link
-        href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Grenze:ital,wght@0,100..900;1,100..900&display=swap"
-        rel="stylesheet">
+    <link rel="preload" href="/assets/fonts/grenze-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="../shared/fonts.css">
     <link rel="stylesheet" href="../styles.css">
     <link rel="stylesheet" href="styles.css">
     <link rel="icon" href="/favicon.ico">
@@ -26,14 +25,14 @@
     <div id="page-layout">
 
         <div id="centre-panel-wrap">
-            <ul class="tabs" id="tabby">
-                <li id="tablink-consulta" class="tab-btn active" data-tab="consulta">Wikidata</li>
-                <li id="tablink-wiki" class="tab-btn" data-tab="wiki">Wikipédia</li>
+            <ul class="tabs" id="tabby" role="tablist" aria-label="Fonte das contribuições">
+                <li id="tablink-consulta" class="tab-btn active" data-tab="consulta" role="tab" aria-controls="tab-consulta">Wikidata</li>
+                <li id="tablink-wiki" class="tab-btn" data-tab="wiki" role="tab" aria-controls="tab-wiki">Wikipédia</li>
             </ul>
 
             <div id="centre-panel">
 
-                <div id="tab-consulta" class="tab-pane active">
+                <div id="tab-consulta" class="tab-pane active" role="tabpanel" aria-labelledby="tablink-consulta">
 
                     <div class="form-group">
                         <label class="field-label">Contas participantes (uma por linha)</label>
@@ -80,7 +79,7 @@
 
                 </div>
 
-                <div id="tab-wiki" class="tab-pane">
+                <div id="tab-wiki" class="tab-pane" role="tabpanel" aria-labelledby="tablink-wiki">
 
                     <div class="form-group">
                         <label class="field-label">Contas participantes (uma por linha)</label>
@@ -125,10 +124,10 @@
         </div>
 
         <div id="about-panel-wrap">
-            <ul class="tabs">
-                <li class="tab-btn active">Sobre</li>
+            <ul class="tabs" role="tablist" aria-label="Sobre">
+                <li id="tablink-sobre" class="tab-btn active" role="tab" aria-selected="true" aria-controls="about-panel">Sobre</li>
             </ul>
-            <div id="about-panel">
+            <div id="about-panel" role="tabpanel" aria-labelledby="tablink-sobre">
                 <p>
                     Ferramentas desenvolvidas durante a participação no <a
                         href="https://meta.wikimedia.org/wiki/Projeto_Mais_Teoria_da_Hist%C3%B3ria_na_Wiki"
@@ -141,23 +140,10 @@
 
     <div id="site-footer"></div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script defer src="../vendor/papaparse-5.4.1.min.js"></script>
     <script src="../shared/loader.js"></script>
     <script src="../theme.js"></script>
-    <script src="script.js"></script>
-    <script>
-        // Datas no fuso local (valueAsDate usaria UTC e, à noite, já marcaria amanhã).
-        const localYmd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-        const start = new Date();
-        const end = new Date(start);
-        end.setDate(end.getDate() + 6);
-
-        document.getElementById('date-start').value = localYmd(start);
-        document.getElementById('date-end').value = localYmd(end);
-        document.getElementById('date-start-wiki').value = localYmd(start);
-        document.getElementById('date-end-wiki').value = localYmd(end);
-    </script>
+    <script type="module" src="script.js"></script>
 </body>
 
 </html>

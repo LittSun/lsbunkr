@@ -66,31 +66,6 @@ h1 {
   --texture-opacity: .24;
 }
 
-.logo-light,
-.logo-dark {
-  display: none !important;
-}
-
-:root.light .logo-light,
-.light .logo-light {
-  display: block !important;
-}
-
-:root.light .logo-dark,
-.light .logo-dark {
-  display: none !important;
-}
-
-:root:not(.light) .logo-dark,
-html:not(.light) .logo-dark {
-  display: block !important;
-}
-
-:root:not(.light) .logo-light,
-html:not(.light) .logo-light {
-  display: none !important;
-}
-
 body {
   font-family: var(--font);
   font-size: 14px;
@@ -183,15 +158,20 @@ footer {
   color: var(--text);
 }
 
-.site-shell-header .site-shell-brand .logo,
-.site-shell-header .site-shell-brand img.logo,
-.site-shell-header .site-shell-brand .site-shell-logo,
-.site-shell-header .site-shell-brand img.site-shell-logo {
-  width: 200px !important;
-  max-width: 200px !important;
-  min-width: 64px !important;
-  height: auto !important;
-  object-fit: contain !important;
+/* Logotipo: uma imagem de fundo por tema, para o navegador baixar só a do
+   tema ativo (com dois <img>, baixava as duas). Mesmas medidas de antes. */
+.site-shell-header .site-shell-brand .site-shell-logo {
+  display: block;
+  flex-shrink: 1;
+  width: 200px;
+  max-width: 200px;
+  min-width: 64px;
+  aspect-ratio: 2760 / 408;
+  background: url(/assets/logo-dark.webp) center / contain no-repeat;
+}
+
+:root.light .site-shell-header .site-shell-brand .site-shell-logo {
+  background-image: url(/assets/logo-light.webp);
 }
 
 .site-shell-title-wrap {
@@ -233,9 +213,54 @@ footer {
   text-underline-offset: .3em;
 }
 
+/* Abas (Mais+ e Userboxes): base comum; cada página ajusta tamanho e espaçamento. */
+.tabs {
+  display: flex;
+  gap: 3px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  background: transparent;
+}
+
+.tab-btn {
+  font-size: .8rem;
+  font-family: var(--font);
+  font-weight: 500;
+  border: 1px solid transparent;
+  border-bottom: 1px solid transparent;
+  background: var(--panel-2);
+  border-radius: 0;
+  cursor: pointer;
+  color: var(--muted);
+  transition: all .15s;
+  position: relative;
+  top: 1px;
+}
+
+.tab-btn.active {
+  background: var(--panel);
+  color: var(--accent);
+  border-color: var(--border);
+  border-bottom-color: transparent;
+  z-index: 2;
+}
+
+.tab-btn:hover:not(.active) {
+  color: var(--text);
+}
+
 .tab-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+.tab-pane {
+  display: none;
+}
+
+.tab-pane.active {
+  display: block;
 }
 
 .site-shell-actions {
