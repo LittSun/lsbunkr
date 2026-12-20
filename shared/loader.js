@@ -1,22 +1,4 @@
 (function () {
-  // Abas feitas com <li class="tab-btn"> (Mais+, Userboxes): focáveis e
-  // acionáveis pelo teclado (Enter/Espaço), como botões.
-  function enhanceTabs() {
-    document.querySelectorAll('.tab-btn').forEach((tab) => {
-      if (tab.hasAttribute('tabindex')) return;
-      tab.setAttribute('tabindex', '0');
-      tab.setAttribute('role', 'button');
-    });
-  }
-  document.addEventListener('keydown', (e) => {
-    const tab = e.target.closest && e.target.closest('.tab-btn');
-    if (!tab || (e.key !== 'Enter' && e.key !== ' ')) return;
-    e.preventDefault();
-    tab.click();
-  });
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', enhanceTabs, { once: true });
-  else enhanceTabs();
-
   const headerTarget = document.getElementById('site-header');
   const footerTarget = document.getElementById('site-footer');
 

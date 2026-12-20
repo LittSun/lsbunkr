@@ -4,6 +4,18 @@
  * Adapted and extended by Little Sunshine (pt.wikipedia.org/wiki/User:Little_Sunshine)
  */
 
+import { initTabs } from '../shared/js/tabs.js';
+import {
+	contrastRatio, detectFileLink, extractWidth, parseLinks, parseWikilinks,
+	renderGenderTemplates, sanitizeHtml
+} from './wikitext.js';
+
+/* HTML da prévia: o campo aceita HTML inline (como a Wikipédia), mas sem
+   scripts, manipuladores on* ou links javascript:. */
+function setHtml(el, html) {
+	el.replaceChildren(sanitizeHtml(html));
+}
+
 /**
  * toggle(obj)
  * Mostra/esconde um elemento pelo id.
@@ -132,7 +144,7 @@ function generateUserbox() {
 	pinfo.style.color      = infocolor;
 	pinfo.style.fontSize   = infosize + 'pt';
 	pinfo.style.lineHeight = infolh;
-	pinfo.innerHTML        = parseLinks(renderGenderTemplates(info));
+	setHtml(pinfo, parseLinks(renderGenderTemplates(info)));
 
 	// — Atualizar célula id (suporta [[Arquivo:...]]) —
 	var isFileLink = /\[\[\s*(?:Arquivo|Ficheiro|File|Image|Imagem)\s*:/i.test(id);
@@ -140,7 +152,7 @@ function generateUserbox() {
 		if (imgFetchTimer) clearTimeout(imgFetchTimer);
 		imgFetchTimer = setTimeout(function () { updateIdCell(id, pid); }, 600);
 	} else {
-		pid.innerHTML = parseWikilinks(renderGenderTemplates(id));
+		setHtml(pid, parseWikilinks(renderGenderTemplates(id)));
 		document.getElementById('img-status').textContent = '';
 	}
 
@@ -323,29 +335,6 @@ function resetField(targetId) {
 	generateUserbox();
 }
 
-// Contraste WCAG
-function hexToRgb(value) {
-	if (!value) return null;
-	var rgbMatch = value.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
-	if (rgbMatch) return { r: +rgbMatch[1], g: +rgbMatch[2], b: +rgbMatch[3] };
-	var hex = value.replace('#', '').trim();
-	if (hex.length === 3) hex = hex.split('').map(function (c) { return c + c; }).join('');
-	var r = parseInt(hex.substr(0, 2), 16), g = parseInt(hex.substr(2, 2), 16), b = parseInt(hex.substr(4, 2), 16);
-	return isNaN(r) ? null : { r: r, g: g, b: b };
-}
-function relativeLuminance(rgb) {
-	var s = [rgb.r, rgb.g, rgb.b].map(function (c) {
-		c /= 255;
-		return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-	});
-	return 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2];
-}
-function contrastRatio(c1, c2) {
-	var r1 = hexToRgb(c1), r2 = hexToRgb(c2);
-	if (!r1 || !r2) return 21;
-	var l1 = relativeLuminance(r1), l2 = relativeLuminance(r2);
-	return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-}
 function getRenderedContrast(element) {
 	var bg = getComputedStyle(element).backgroundColor;
 	var items = [element].concat(Array.from(element.querySelectorAll('*')));
@@ -361,23 +350,6 @@ function getRenderedContrast(element) {
 	return minRatio === Infinity ? contrastRatio(getComputedStyle(element).color, bg) : minRatio;
 }
 
-// Parser de wikitext / links
-function parseExternalLinks(text) {
-	return text.replace(/\[\s*(https?:\/\/[^\s\]]+)(?:\s+([^\]]*?))?\s*\]/g, function (_, url, label) {
-		var display = (label && label.trim()) ? label.trim() : url;
-		return '<a href="' + url + '" class="mw-parser-output external" target="_blank" rel="noopener">' + display + '</a>';
-	});
-}
-function parseWikilinks(text) {
-	return text.replace(/\[\[\s*([^|\]]+?)\s*(?:\|\s*([\s\S]*?)\s*)?\]\]/g, function (_, page, label) {
-		var pageText = page.trim();
-		var display  = label === undefined ? pageText : (label.trim() || pageText.replace(/^[^:]+:\s*/i, '').trim());
-		var url      = 'https://pt.wikipedia.org/wiki/' + encodeURIComponent(pageText.replace(/ /g, '_'));
-		return '<a href="' + url + '" target="_blank" rel="noopener">' + display + '</a>';
-	});
-}
-function parseLinks(text) { return parseWikilinks(parseExternalLinks(text)); }
-
 // Templates de gênero
 var GENDER_SNIPPET = '{{Est@ usuári@}} ';
 function insertGenderSnippet() {
@@ -388,51 +360,7 @@ function insertGenderSnippet() {
 		generateUserbox();
 	}
 }
-function renderGenderTemplate(tpl) {
-	var inner = tpl.slice(2, -2);
-	var parts = [], buffer = '', depth = 0;
-	for (var i = 0; i < inner.length; i++) {
-		var pair = inner.slice(i, i + 2);
-		if (pair === '{{') { depth++; buffer += pair; i++; continue; }
-		if (pair === '}}' && depth > 0) { depth--; buffer += pair; i++; continue; }
-		if (inner[i] === '|' && depth === 0) { parts.push(buffer); buffer = ''; continue; }
-		buffer += inner[i];
-	}
-	parts.push(buffer);
-	var head = parts.shift().trim();
-	if (!/^gender\s*:/i.test(head)) return tpl;
-	var values = parts.map(function (p) { return p.trim(); });
-	return values.length >= 3 ? values[2] : (values[0] || '');
-}
-function renderGenderTemplates(text) {
-	if (!text) return '';
-	text = text.replace(/\{\{\s*Est@\s+usuári@\s*\}\}/gi, 'Este(a) usuário(a)');
-	var regex = /\{\{\s*gender\s*:/gi, result = '', lastIndex = 0, match;
-	while ((match = regex.exec(text)) !== null) {
-		var start = match.index;
-		result += text.slice(lastIndex, start);
-		var depth = 1, i = start + 2;
-		while (i < text.length && depth > 0) {
-			if (text[i] === '{' && text[i+1] === '{') { depth++; i += 2; continue; }
-			if (text[i] === '}' && text[i+1] === '}') { depth--; i += 2; continue; }
-			i++;
-		}
-		if (depth !== 0) { result += text.slice(start); lastIndex = text.length; break; }
-		result += renderGenderTemplate(text.slice(start, i));
-		lastIndex = i; regex.lastIndex = i;
-	}
-	return result + text.slice(lastIndex);
-}
-
 // Busca de imagens do Commons
-function detectFileLink(text) {
-	var m = text.match(/\[\[\s*(?:Arquivo|Ficheiro|File|Image|Imagem)\s*:\s*([^|\]]+?)(?:\|([^\]]*))?\]\]/i);
-	return m ? { name: m[1].trim(), params: m[2] || '' } : null;
-}
-function extractWidth(params) {
-	var m = (params || '').match(/(\d+)\s*px/i);
-	return m ? parseInt(m[1]) : null;
-}
 async function fetchCommonsImage(filename) {
 	var key = filename.toLowerCase();
 	if (imgCache[key]) return imgCache[key];
@@ -457,7 +385,11 @@ async function updateIdCell(idText, pidEl) {
 			var imgUrl = await fetchCommonsImage(file.name);
 			if (imgUrl) {
 				var w = extractWidth(file.params) || 38;
-				pidEl.innerHTML = '<img src="' + imgUrl + '" style="width:' + w + 'px" alt="' + file.name + '">';
+				var img = document.createElement('img');
+				img.src = imgUrl;
+				img.style.width = w + 'px';
+				img.alt = file.name;
+				pidEl.replaceChildren(img);
 				status.className   = 'img-status ok';
 				status.textContent = '✓ ' + file.name;
 			} else {
@@ -471,7 +403,7 @@ async function updateIdCell(idText, pidEl) {
 			status.textContent = 'Erro ao carregar imagem';
 		}
 	} else {
-		pidEl.innerHTML        = parseLinks(idText);
+		setHtml(pidEl, parseLinks(idText));
 		status.className       = 'img-status';
 		status.textContent     = '';
 	}
@@ -637,15 +569,10 @@ document.addEventListener('DOMContentLoaded', function () {
 	previewAll();
 	generateUserbox();
 
-	// Tabs esquerda — switchTab()
-	document.querySelectorAll('.tab-btn[data-tab]').forEach(function (btn) {
-		btn.addEventListener('click', function () { switchTab(btn.dataset.tab); });
-	});
-
-	// Tabs direita — switchrTab()
-	document.querySelectorAll('.rtab-btn[data-rtab]').forEach(function (btn) {
-		btn.addEventListener('click', function () { switchrTab(btn.dataset.rtab); });
-	});
+	// Abas (clique, teclado e ARIA ficam em shared/js/tabs.js)
+	initTabs(document.getElementById('tabby'), function (tab) { switchTab(tab.dataset.tab); });
+	initTabs(document.getElementById('rtabby'), function (tab) { switchrTab(tab.dataset.rtab); },
+		function (tab) { return tab.classList.contains('ractive'); });
 
 	// Tipo de saída
 	document.querySelectorAll('.seg-btn').forEach(function (btn) {

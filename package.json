@@ -3,11 +3,22 @@
     "version": "1.0.0",
     "private": true,
     "scripts": {
-        "build": "node build.js"
+        "build": "node build.js",
+        "dev": "node scripts/serve.mjs .",
+        "preview": "npm run build && node scripts/serve.mjs dist",
+        "lint": "biome lint .",
+        "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"tests/unit/*.test.mjs\"",
+        "test:e2e": "playwright test --project=e2e",
+        "test:visual": "playwright test --project=visual"
     },
     "devDependencies": {
+        "@biomejs/biome": "^2.6.11",
+        "@playwright/test": "1.66",
         "clean-css": "^5.3.3",
         "html-minifier-terser": "^7.2.0",
         "terser": "^5.31.0"
+    },
+    "engines": {
+        "node": ">=22"
     }
 }

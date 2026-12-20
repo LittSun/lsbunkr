@@ -1,3 +1,5 @@
+import { formatHms, hmsToSeconds, secondsToHmsLabel } from './time.js';
+
 const modeButtons = document.querySelectorAll('.toggle-btn');
 const panels = {
   hms2s: document.getElementById('panel-hms2s'),
@@ -17,14 +19,13 @@ const calcRowsEl = document.getElementById('calc-rows');
 const calcAddRowBtn = document.getElementById('calc-add-row');
 const historyWrap = document.getElementById('history-wrap');
 const historyList = document.getElementById('history-list');
-const history = [];
+const historyItems = []; // (antes `history`, que escondia window.history)
 let mode = 'hms2s';
 let lastKey = '';
 const MAX_CALC_ROWS = 8;
 const MODE_KEY = 'timetools-modo';
 const HISTORY_DELAY = 1200; // ms parado antes de ir para o histórico
 let historyTimer = null;
-const round3 = n => Math.round(n * 1000) / 1000;
 
 function updateMode(button) {
   modeButtons.forEach(btn => btn.classList.toggle('active', btn === button));
@@ -45,7 +46,7 @@ function calcHms2s() {
     return;
   }
 
-  const total = round3(h * 3600 + m * 60 + s);
+  const total = hmsToSeconds(h, m, s);
   setResult(resultHms, total, 'segundos');
   const label = [h ? `${h}h` : '', m ? `${m}m` : '', s ? `${s}s` : '']
     .filter(Boolean)
@@ -62,34 +63,17 @@ function fillHms(h, m, s) {
 
 function calcS2hms() {
   const total = parseFloat(inputs.sec.value);
-  if (isNaN(total) || total < 0) {
+  if (Number.isNaN(total) || total < 0) {
     setResult(resultS, null);
     return;
   }
 
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = round3(total % 60);
-  const parts = [];
-  if (h) parts.push(`${h}h`);
-  if (m) parts.push(`${m}m`);
-  if (s || parts.length === 0) parts.push(`${s}s`);
-  const display = parts.join(' ');
+  const display = secondsToHmsLabel(total);
   setResult(resultS, display);
   addHistory(`${total} s`, display, () => {
     inputs.sec.value = total;
     calcS2hms();
   });
-}
-
-function formatHms(totalSecondsSigned) {
-  const negative = totalSecondsSigned < 0;
-  const abs = Math.round(Math.abs(totalSecondsSigned));
-  const h = Math.floor(abs / 3600);
-  const m = Math.floor((abs % 3600) / 60);
-  const s = abs % 60;
-  const pad = n => String(n).padStart(2, '0');
-  return `${negative ? '-' : ''}${pad(h)}:${pad(m)}:${pad(s)}`;
 }
 
 function createCalcRow(isFirst) {
@@ -245,16 +229,16 @@ function addHistory(from, to, clickFn) {
     const key = `${from}→${to}`;
     if (key === lastKey) return;
     lastKey = key;
-    history.unshift({ from, to, clickFn });
-    if (history.length > 6) history.pop();
+    historyItems.unshift({ from, to, clickFn });
+    if (historyItems.length > 6) historyItems.pop();
     renderHistory();
   }, HISTORY_DELAY);
 }
 
 function renderHistory() {
-  historyWrap.style.display = history.length ? '' : 'none';
+  historyWrap.style.display = historyItems.length ? '' : 'none';
   historyList.innerHTML = '';
-  history.forEach(({ from, to, clickFn }) => {
+  historyItems.forEach(({ from, to, clickFn }) => {
     const item = document.createElement('button');
     item.type = 'button';
     item.className = 'history-item';
@@ -269,7 +253,7 @@ function renderHistory() {
   });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+{ // início (o módulo roda depois que o HTML foi lido)
   modeButtons.forEach(btn => {
     btn.addEventListener('click', () => updateMode(btn));
   });
@@ -313,4 +297,4 @@ document.addEventListener('DOMContentLoaded', () => {
   let saved = null;
   try { saved = localStorage.getItem(MODE_KEY); } catch (e) {}
   updateMode(document.querySelector(`.toggle-btn[data-mode="${saved}"]`) || document.querySelector('.toggle-btn.active'));
-});
+}

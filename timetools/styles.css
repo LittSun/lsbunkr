@@ -7,14 +7,6 @@ header {
     gap: 1rem;
 }
 
-.logo {
-    width: 200px !important;
-    max-width: 200px !important;
-    min-width: 64px !important;
-    height: auto !important;
-    object-fit: contain !important;
-}
-
 .brand {
     font-family: 'Grenze', serif;
     font-size: 1.2rem;

@@ -18,11 +18,11 @@
   <meta name="twitter:description"
     content="Crie userboxes personalizadas com cores, texto e opções avançadas para a Wikipédia." />
   <meta name="twitter:image" content="https://home.lsbunkr.org/ubx/ubx.png" />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Grenze:ital,wght@0,100..900;1,100..900&display=swap"
-    rel="stylesheet">
+  <link rel="preload" href="/assets/fonts/grenze-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../shared/fonts.css">
   <link rel="stylesheet"
     href="https://pt.wikipedia.org/w/load.php?lang=pt&modules=ext.checkUser.styles%7Cext.cite.parsoid.styles%7Cext.cite.styles%7Cext.echo.styles.badge%7Cext.inputBox.styles%7Cext.uls.interlanguage%7Cext.visualEditor.desktopArticleTarget.noscript%7Cext.wikimediamessages.styles%7Cjquery.makeCollapsible.styles%7Cmediawiki.htmlform.ooui.styles%7Cmediawiki.skinning.content.parsoid%7Cmediawiki.special%7Cmediawiki.widgets.styles%7Coojs-ui-core.icons%2Cstyles%7Coojs-ui.styles.icons-alerts%2Cindicators%7Cskins.vector.icons%2Cstyles%7Cskins.vector.search.codex.styles&only=styles&skin=vector-2022">
+  <link rel="stylesheet" href="../styles.css">
   <link rel="stylesheet" href="styles.css">
   <link rel="icon" href="/favicon.ico">
 </head>
@@ -36,16 +36,16 @@
 
       <div id="create">
 
-        <ul class="tabs" id="tabby">
-          <li id="tablink-basico" class="tab-btn active" data-tab="basico" onclick="switchTab('basico')">Básico</li>
-          <li id="tablink-cores" class="tab-btn" data-tab="cores" onclick="switchTab('cores')">Cores</li>
-          <li id="tablink-avancado" class="tab-btn" data-tab="avancado" onclick="switchTab('avancado')">Avançado</li>
-          <li id="tablink-dicas" class="tab-btn" data-tab="dicas" onclick="switchTab('dicas')">Dicas</li>
+        <ul class="tabs" id="tabby" role="tablist" aria-label="Opções da userbox">
+          <li id="tablink-basico" class="tab-btn active" data-tab="basico" role="tab" aria-controls="tab-basico">Básico</li>
+          <li id="tablink-cores" class="tab-btn" data-tab="cores" role="tab" aria-controls="tab-cores">Cores</li>
+          <li id="tablink-avancado" class="tab-btn" data-tab="avancado" role="tab" aria-controls="tab-avancado">Avançado</li>
+          <li id="tablink-dicas" class="tab-btn" data-tab="dicas" role="tab" aria-controls="tab-dicas">Dicas</li>
         </ul>
 
         <div class="ub-panel">
 
-          <div id="tab-basico" class="tab-pane active">
+          <div id="tab-basico" role="tabpanel" aria-labelledby="tablink-basico" class="tab-pane active">
             <h3>Conteúdo</h3>
 
             <div class="field">
@@ -75,7 +75,7 @@
             <button type="button" id="reset-btn" class="insert-btn" style="margin-top:.75rem">Resetar campos</button>
           </div>
 
-          <div id="tab-cores" class="tab-pane" style="display:none">
+          <div id="tab-cores" role="tabpanel" aria-labelledby="tablink-cores" class="tab-pane" style="display:none">
 
             <h3>Esquemas pré-definidos</h3>
             <div class="scheme-grid" id="scheme-grid"></div>
@@ -139,7 +139,7 @@
 
           </div>
 
-          <div id="tab-avancado" class="tab-pane" style="display:none">
+          <div id="tab-avancado" role="tabpanel" aria-labelledby="tablink-avancado" class="tab-pane" style="display:none">
 
             <h3>Caixa esquerda</h3>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -218,7 +218,7 @@
 
           </div>
 
-          <div id="tab-dicas" class="tab-pane" style="display:none">
+          <div id="tab-dicas" role="tabpanel" aria-labelledby="tablink-dicas" class="tab-pane" style="display:none">
             <div class="cs-intro">
               Clique em qualquer snippet para copiar. Tags HTML funcionam
               diretamente nos campos <code>id</code> e <code>info</code> do {{Userbox}}.
@@ -231,14 +231,14 @@
 
       <div id="result">
 
-        <ul class="tabs" id="rtabby">
-          <li id="rtablink-code" class="tab-btn ractive rtab-btn" data-rtab="code" onclick="switchrTab('code')">Código
+        <ul class="tabs" id="rtabby" role="tablist" aria-label="Resultado">
+          <li id="rtablink-code" class="tab-btn ractive rtab-btn" data-rtab="code" role="tab" aria-controls="rightcode">Código
             gerado</li>
-          <li id="rtablink-about" class="tab-btn          rtab-btn" data-rtab="about" onclick="switchrTab('about')">
+          <li id="rtablink-about" class="tab-btn          rtab-btn" data-rtab="about" role="tab" aria-controls="rightabout">
             Sobre</li>
         </ul>
 
-        <div id="rightcode" class="ub-panel">
+        <div id="rightcode" class="ub-panel" role="tabpanel" aria-labelledby="rtablink-code">
 
           <h3>Pré-visualização</h3>
           <div id="contrast-warn" class="contrast-warn">⚠ Contraste baixo — pode ser ilegível</div>
@@ -269,7 +269,7 @@
 
         </div><!-- #rightcode -->
 
-        <div id="rightabout" class="ub-panel" style="display:none">
+        <div id="rightabout" class="ub-panel" role="tabpanel" aria-labelledby="rtablink-about" style="display:none">
           <p>
             Esta é uma versão do criador de userboxes originalmente escrito por
             <a href="https://en.wikipedia.org/wiki/User:Richard_Ye">Richard Ye</a>
@@ -298,7 +298,7 @@
 
   <script src="../shared/loader.js"></script>
   <script src="../theme.js"></script>
-  <script src="script.js"></script>
+  <script type="module" src="script.js"></script>
 </body>
 
 </html>

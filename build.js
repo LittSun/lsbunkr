@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const { execSync } = require("child_process");
+const crypto = require("crypto");
 
 const source = ".";
 const output = "dist";
@@ -10,6 +11,30 @@ const ignoredDirectories = [
     ".git",
     "dist"
 ];
+
+// Só vai para o site o que é do site. Antes, tudo fora das pastas acima era
+// publicado (build.js, package.json, .vscode/, README...).
+const publishedExtensions = [
+    ".html", ".css", ".js", ".json",
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".svg",
+    ".woff", ".woff2", ".ttf", ".otf", ".txt"
+];
+const publishedNames = ["_headers"];
+const excludedPaths = [
+    /^\./,                      // .gitignore, .github/, .vscode/ ...
+    /^build\.js$/,
+    /^package(-lock)?\.json$/,
+    /^biome\.json$/,
+    /^playwright\.config\./,
+    /^(tests|scripts|test-results|playwright-report)\//
+];
+
+function isPublished(relativePath) {
+    const rel = relativePath.split(path.sep).join("/");
+    if (excludedPaths.some(re => re.test(rel))) return false;
+    return publishedNames.includes(rel) ||
+        publishedExtensions.includes(path.extname(rel).toLowerCase());
+}
 
 const binaryExtensions = [
     ".png",
@@ -168,10 +193,18 @@ async function build() {
         ? `<a href="${repoUrl}/commit/${commit}" target="_blank" rel="noopener">${versionLabel}</a>`
         : versionLabel;
 
-    const files = walk(source);
+    const files = walk(source).filter(file => isPublished(path.relative(source, file)));
+    const inlineScriptHashes = new Set();
+    let headersTemplate = null;
 
     for (const file of files) {
         const relativePath = path.relative(source, file);
+
+        // _headers é gerado no fim, com os hashes dos scripts embutidos (CSP).
+        if (relativePath === "_headers") {
+            headersTemplate = fs.readFileSync(file, "utf8");
+            continue;
+        }
         const destination = path.join(output, relativePath);
 
         fs.mkdirSync(path.dirname(destination), {
@@ -215,6 +248,10 @@ async function build() {
                 minifyJS: true
             });
 
+            for (const [, code] of minified.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+                inlineScriptHashes.add(crypto.createHash("sha256").update(code).digest("base64"));
+            }
+
             fs.writeFileSync(destination, minified);
         }
 
@@ -244,13 +281,28 @@ async function build() {
             }
         }
 
+        else if (extension === ".js" && /\.min\.js$/.test(file)) {
+            // bibliotecas de terceiros já minificadas (vendor/)
+            fs.writeFileSync(destination, content);
+        }
+
         else if (extension === ".js") {
             const { minify: minifyJS } =
                 require("terser");
 
+            // Módulos (import/export): os imports locais também levam ?v=commit,
+            // senão o cache longo (_headers) poderia juntar módulos de versões diferentes.
+            const isModule = /^\s*(import|export)\b/m.test(content);
+            if (isModule) {
+                content = content.replace(
+                    /(\b(?:import|export)\b[^'";]*?\bfrom\s*|\bimport\s*)(['"])((?:\.{1,2}\/|\/)[^'"?#]+\.js)\2/g,
+                    (m, pre, quote, url) => `${pre}${quote}${url}?v=${commit}${quote}`);
+            }
+
             const result = await minifyJS(content, {
                 compress: true,
-                mangle: true
+                mangle: true,
+                module: isModule
             });
 
             if (result.error) {
@@ -272,6 +324,14 @@ async function build() {
         else {
             fs.writeFileSync(destination, content);
         }
+    }
+
+    if (headersTemplate !== null) {
+        const hashes = [...inlineScriptHashes].sort().map(h => `'sha256-${h}'`).join(" ");
+        fs.writeFileSync(
+            path.join(output, "_headers"),
+            headersTemplate.replace(/\{\{\s*CSP_SCRIPT_HASHES\s*\}\}/g, hashes)
+        );
     }
 
     fs.writeFileSync(

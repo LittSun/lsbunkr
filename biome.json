@@ -1,0 +1,36 @@
+{
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+	"files": {
+		"includes": [
+			"**",
+			"!**/node_modules",
+			"!**/dist",
+			"!**/vendor",
+			"!**/test-results",
+			"!**/playwright-report",
+			"!**/package-lock.json"
+		]
+	},
+	"formatter": {
+		"enabled": false
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "none",
+			"correctness": {
+				"preset": "recommended",
+				"noInnerDeclarations": "off",
+				"noUnusedVariables": "off",
+				"noUnusedFunctionParameters": "off",
+				"noEmptyPattern": "off"
+			},
+			"suspicious": {
+				"preset": "recommended",
+				"useIterableCallbackReturn": "off",
+				"noAssignInExpressions": "off",
+				"noControlCharactersInRegex": "off"
+			}
+		}
+	}
+}
