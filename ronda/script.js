@@ -149,8 +149,23 @@ function status(msg, err) { $('status').textContent = msg; $('status').className
 
 /* ---------- API ---------- */
 // A API do wiki escolhido (só domínios da Wikimedia; ver shared/js/mw-api.js).
-const api = params => mwApi(state.wiki, params);
-const each = (params, listKey, onBatch) => mwEach(state.wiki, params, listKey, onBatch);
+// Limite de consultas atingido (429): a página avisa, espera e continua sozinha.
+const API_OPTS = { limitRetries: 5, onWait: ms => {
+	const msg = 'Limite de consultas da Wikimedia atingido; continuando em ' + Math.ceil(ms / 1000) + ' s…';
+	if ($('go').disabled) status(msg); else { statusDone(); $('status').textContent += ' ' + msg; }
+} };
+const api = params => mwApi(state.wiki, params, API_OPTS);
+const each = (params, listKey, onBatch) => mwEach(state.wiki, params, listKey, onBatch, API_OPTS);
+
+/* Fatos que não mudam mais (primeira ação de cada pessoa, eliminações já registradas)
+   ficam guardados no navegador, para não serem consultados a cada visita. */
+const memoKey = kind => 'ronda-memo:' + kind + ':' + state.wiki + ':' + state.tag;
+function readMemo(kind) {
+	try { return new Map(Object.entries(JSON.parse(localStorage.getItem(memoKey(kind))) || {})); } catch (e) { return new Map(); }
+}
+function writeMemo(kind, map) {
+	try { localStorage.setItem(memoKey(kind), JSON.stringify(Object.fromEntries(map))); } catch (e) {}
+}
 const iso = d => d.toISOString().replace(/\.\d+Z$/, 'Z');
 
 /* Registros etiquetados num intervalo (instantes reais); quem aparecer entra em `users`. */
@@ -438,38 +453,69 @@ async function loadPrevious(run, onlyUsers, userList) {
 /* Consultas extras, depois que a página principal já apareceu. */
 function extras(run, onlyUsers, userList) {
 	const alive = () => run === state.run;
-	loadPrevious(run, onlyUsers, userList)
+	const previous = loadPrevious(run, onlyUsers, userList)
 		.catch(e => { if (alive()) state.prev = { error: e.message }; })
 		.then(() => { if (alive()) drawKpis(); });
-	loadFates(run)
+	const fates = loadFates(run)
 		.catch(e => { if (alive()) { state.fatesMsg = 'Não foi possível verificar: ' + e.message; drawFates(); } });
-	loadAdoption(run)
+	const adoption = loadAdoption(run)
 		.catch(e => { if (alive()) { state.adoptionMsg = 'Não foi possível calcular: ' + e.message; drawAdoption(); } });
+	// tira do status o aviso de espera, se houve
+	Promise.all([previous, fates, adoption]).then(() => { if (alive() && !$('go').disabled) statusDone(); });
 }
 
 /* ---------- adoção e retenção ---------- */
 const weekOf = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.getTime(); };
 const ADOPT_MAX = 150;
+/* Só interessa o que houve antes do período: o resto já está em state.actions. */
 async function loadAdoption(run) {
-	const list = (state.userRows || []).slice().sort((a, b) => b.total - a.total).slice(0, ADOPT_MAX);
+	const list = (state.userRows || []).slice().sort((a, b) => b.total - a.total);
 	if (!list.length) { state.adoptionMsg = 'Ninguém no período.'; drawAdoption(); return; }
 	const first = new Map();
-	let done = 0;
-	await pool(list, 4, async u => {
-		if (run !== state.run) return;
-		// primeira edição etiquetada da pessoa em todo o histórico (e primeiro registro, se ela tiver)
-		const j = await api({ action: 'query', list: 'usercontribs', ucuser: u.user, uctag: state.tag, ucdir: 'newer', uclimit: 1, ucprop: 'timestamp' });
-		let t = j.query && j.query.usercontribs && j.query.usercontribs[0] ? new Date(j.query.usercontribs[0].timestamp) : null;
-		if (u.log) {
-			const k = await api({ action: 'query', list: 'logevents', leuser: u.user, letag: state.tag, ledir: 'newer', lelimit: 1, leprop: 'timestamp' });
-			const lt = k.query && k.query.logevents && k.query.logevents[0] ? new Date(k.query.logevents[0].timestamp) : null;
-			if (lt && (!t || lt < t)) t = lt;
+	let left = 0;
+	if (state.fromReal) { // em "Tudo", o histórico inteiro já foi carregado
+		// memo: usuário → [instante da primeira ação, registros também conferidos?]
+		const memo = readMemo('primeira');
+		const pending = list.filter(u => { const m = memo.get(u.user); return !m || (u.log && !m[1]); });
+		const seen = new Map();
+		const note = (user, ts) => { const t = +new Date(ts); if (!(seen.get(user) <= t)) seen.set(user, t); };
+		const stale = () => { if (run !== state.run) throw new Error('consulta substituída'); };
+		/* Dois caminhos, vale o de menos consultas: ler de uma vez o histórico anterior
+		   (500 ações por consulta, 50 pessoas por vez) ou perguntar pessoa por pessoa. */
+		const older = Math.max(0, (state.hitcount || 0) - state.actions.length);
+		const bulk = Math.ceil(older / 500) + Math.ceil(pending.length / 50) + 1 < pending.length;
+		const asked = bulk ? pending : pending.slice(0, ADOPT_MAX);
+		left = pending.length - asked.length;
+		if (bulk) {
+			state.adoptionMsg = 'Procurando a primeira vez de cada pessoa com o Ronda…'; drawAdoption();
+			const before = iso(new Date(state.fromReal.getTime() - 1000));
+			await each({ action: 'query', list: 'logevents', letag: state.tag, lestart: before, lelimit: 'max', leprop: 'user|timestamp' },
+				'logevents', b => { stale(); b.forEach(l => l.user && note(l.user, l.timestamp)); });
+			for (let i = 0; i < asked.length; i += 50) {
+				await each({ action: 'query', list: 'usercontribs', ucuser: asked.slice(i, i + 50).map(u => u.user).join('|'), uctag: state.tag,
+					ucstart: before, uclimit: 'max', ucprop: 'timestamp' },
+				'usercontribs', b => { stale(); b.forEach(e => note(e.user, e.timestamp)); });
+			}
+		} else {
+			let done = 0;
+			await pool(asked, 2, async u => {
+				stale();
+				const j = await api({ action: 'query', list: 'usercontribs', ucuser: u.user, uctag: state.tag, ucdir: 'newer', uclimit: 1, ucprop: 'timestamp' });
+				((j.query && j.query.usercontribs) || []).forEach(e => note(u.user, e.timestamp));
+				if (u.log) {
+					const k = await api({ action: 'query', list: 'logevents', leuser: u.user, letag: state.tag, ledir: 'newer', lelimit: 1, leprop: 'timestamp' });
+					((k.query && k.query.logevents) || []).forEach(l => note(u.user, l.timestamp));
+				}
+				if (++done % 10 === 0 && run === state.run) { state.adoptionMsg = 'Procurando a primeira vez de cada pessoa com o Ronda… ' + done + ' de ' + asked.length; drawAdoption(); }
+			});
 		}
-		first.set(u.user, t);
-		if (++done % 10 === 0 && run === state.run) { state.adoptionMsg = 'Procurando a primeira vez de cada pessoa com o Ronda… ' + done + ' de ' + list.length; drawAdoption(); }
-	});
-	if (run !== state.run) return;
-	state.adoption = { first, partial: (state.userRows || []).length > ADOPT_MAX };
+		if (run !== state.run) return;
+		// quem não tem nada antes do período começou nele
+		asked.forEach(u => memo.set(u.user, [Math.min(seen.get(u.user) ?? Infinity, +toReal(u.first)), bulk || u.log > 0]));
+		writeMemo('primeira', memo);
+		list.forEach(u => { const m = memo.get(u.user); if (m) first.set(u.user, new Date(m[0])); });
+	}
+	state.adoption = { first, left };
 	drawAdoption();
 }
 function drawAdoption() {
@@ -497,7 +543,7 @@ function drawAdoption() {
 	$('adocaoNote').textContent = (novosPeriodo.length
 		? fmt(novosPeriodo.length) + (novosPeriodo.length === 1 ? ' pessoa usou' : ' pessoas usaram') + ' o Ronda pela primeira vez neste período; ' + fmt(ficaram) + ' (' + Math.round(ficaram / novosPeriodo.length * 100) + '%) ' + (ficaram === 1 ? 'voltou' : 'voltaram') + ' a usar em outra semana.'
 		: 'Ninguém usou o Ronda pela primeira vez neste período.') +
-		' "Nova" = primeira ação com a etiqueta em todo o histórico. Clique numa semana para ver as ações dela.' + (ad.partial ? ' A primeira vez foi procurada para as ' + ADOPT_MAX + ' pessoas mais ativas; as demais contam a partir do período.' : '');
+		' "Nova" = primeira ação com a etiqueta em todo o histórico. Clique numa semana para ver as ações dela.' + (ad.left ? ' A primeira vez ainda não foi procurada para ' + fmt(ad.left) + ' das pessoas menos ativas, que contam a partir do período.' : '');
 	$('adocao').innerHTML = '<thead><tr><th>Semana</th><th class="num">Ativas</th><th class="num">Novas</th><th class="num">Recorrentes</th><th class="num" title="Das novas daquela semana, quantas usaram de novo numa semana seguinte do período">Novas que voltaram</th></tr></thead><tbody>' +
 		R.slice().reverse().map(r => '<tr data-fkey="w:' + r.t + '" tabindex="0"' + (state.filter === 'w:' + r.t ? ' class="sel"' : '') + '><td>' + new Date(r.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }) + '</td>' +
 			'<td class="num">' + fmt(r.ativos) + '</td><td class="num">' + (r.novos ? fmt(r.novos) : '') + '</td><td class="num">' + (r.recorrentes ? fmt(r.recorrentes) : '') + '</td>' +
@@ -540,20 +586,44 @@ async function loadFates(run) {
 		((j.query && j.query.pages) || []).forEach(p => {
 			const t = norm.get(p.title) || p.title, o = props.get(t);
 			if (!o) return;
-			if (p.missing) { o.fate = 'sumiu'; missing.push(t); }
+			if (p.missing) { o.fate = 'sumiu'; missing.push({ t, title: p.title }); }
 			else if (p.templates && p.templates.length) o.fate = 'marcada';
 			else if (p.redirect) o.fate = 'redir';
 			else o.fate = 'mantida';
 		});
 	}
-	// página que não existe mais: eliminada se houver eliminação depois da proposta
-	await pool(missing, 4, async t => {
+	/* Página que não existe mais: eliminada se houver eliminação depois da proposta.
+	   memo: título → instante da última eliminação conhecida. */
+	const memo = readMemo('eliminada');
+	const noteDel = (title, ts) => { const t = +new Date(ts); if (!(memo.get(title) >= t)) memo.set(title, t); };
+	state.actions.forEach(a => { if (a.cat === 'delete/delete') noteDel(a.title, a.ts); }); // as feitas com o Ronda já estão aqui
+	const unknown = () => missing.filter(m => !(memo.get(m.title) >= +props.get(m.t).ts));
+	let open = unknown();
+	/* Muitas páginas: lê o registro de eliminações de todos, 500 por consulta, da mais recente
+	   até a proposta mais antiga, sem gastar mais que 1/4 das consultas de página por página. */
+	let scanned = false;
+	if (open.length >= 8) {
+		const wanted = new Set(open.map(m => m.title));
+		const end = iso(new Date(Math.min(...open.map(m => +props.get(m.t).ts))));
+		let cont = {};
+		for (let n = Math.floor(open.length / 4); n > 0 && !scanned; n--) {
+			const j = await api({ action: 'query', list: 'logevents', leaction: 'delete/delete', leend: end, lelimit: 'max', leprop: 'title|timestamp', ...cont });
+			if (run !== state.run) return;
+			((j.query && j.query.logevents) || []).forEach(l => { if (wanted.has(l.title)) noteDel(l.title, l.timestamp); });
+			if (j.continue) cont = j.continue; else scanned = true;
+			if (!unknown().length) break;
+		}
+		open = scanned ? [] : unknown();
+	}
+	await pool(open, 2, async m => {
 		if (run !== state.run) return;
-		const j = await api({ action: 'query', list: 'logevents', letype: 'delete', letitle: t, lelimit: 5, leprop: 'timestamp|type' });
-		const o = props.get(t);
-		if (((j.query && j.query.logevents) || []).some(l => l.action === 'delete' && new Date(l.timestamp) >= o.ts)) o.fate = 'eliminada';
+		const j = await api({ action: 'query', list: 'logevents', letype: 'delete', letitle: m.title, lelimit: 5, leprop: 'timestamp|type' });
+		((j.query && j.query.logevents) || []).forEach(l => { if (l.action === 'delete') noteDel(m.title, l.timestamp); });
 	});
 	if (run !== state.run) return;
+	const still = new Set(unknown().map(m => m.t));
+	missing.forEach(m => { if (!still.has(m.t)) props.get(m.t).fate = 'eliminada'; });
+	writeMemo('eliminada', new Map(missing.filter(m => memo.has(m.title)).map(m => [m.title, memo.get(m.title)])));
 	state.fates = props; state.fatesMsg = '';
 	drawFates();
 }
