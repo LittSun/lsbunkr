@@ -71,3 +71,53 @@ test('?wiki= de fora da Wikimedia é recusado sem consultar nada', async ({ page
 	await expect(page.locator('#status')).toHaveText('Erro: O domínio "example.com" não é um wiki da Wikimedia.');
 	expect(external).toEqual([]);
 });
+
+/* Muita gente e muitas páginas eliminadas: antes, uma consulta para cada uma (HTTP 429). */
+test('adoção e destino usam poucas consultas e o resultado fica guardado', async ({ page }) => {
+	await page.clock.install({ time: NOW });
+	const people = Array.from({ length: 60 }, (_, i) => `Pessoa ${i}`);
+	const pages = Array.from({ length: 40 }, (_, i) => `Proposta ${i}`);
+	let calls = [];
+	await mockApi(page, 'pt.wikipedia.org', (p) => {
+		calls.push(p);
+		if (p.meta === 'siteinfo') return { query: { namespaces: { 0: { id: 0, name: '' }, 4: { id: 4, name: 'Wikipédia' } }, tags: [{ name: 'Ronda', hitcount: 900 }] } };
+		if (p.list === 'recentchanges') return { query: { recentchanges: people.map((user) => ({ user })) } };
+		if (p.list === 'search') return { query: { search: [] } };
+		if (p.leaction === 'delete/delete') return { query: { logevents: pages.slice(0, 30).map((title) => ({ title, timestamp: '2026-12-14T12:00:00Z' })) } };
+		if (p.list === 'logevents') return { query: { logevents: [] } };
+		if (p.list === 'usercontribs') {
+			const users = p.ucuser.split('|');
+			if (p.ucprop === 'timestamp') return { query: { usercontribs: users.filter((u) => Number(u.slice(7)) < 20).map((user) => ({ user, timestamp: '2026-10-01T10:00:00Z' })) } };
+			if (p.ucstart < '2026-11-17') return { query: { usercontribs: [] } };
+			return { query: { usercontribs: users.map((user) => ({ user, ns: 4, title: `Wikipédia:Páginas para eliminar/${pages[Number(user.slice(7)) % 40]}`, timestamp: '2026-12-10T13:00:00Z', comment: '', revid: 1, sizediff: 1, tags: ['Ronda'] })) } };
+		}
+		if (p.prop === 'info|templates') return { query: { pages: p.titles.split('|').map((title) => ({ title, ns: 0, missing: true })) } };
+	});
+	await page.goto('/ronda/');
+	await expect(page.locator('#adocaoNote')).toContainText('40 pessoas usaram o Ronda pela primeira vez');
+	await expect(page.locator('#destino tbody')).toContainText('30 75%');
+	await expect(page.locator('#destino tbody')).toContainText('10 25%');
+	expect(calls.length).toBeLessThan(20);
+	// segunda visita: a primeira vez de cada pessoa não é consultada de novo
+	calls = [];
+	await page.reload();
+	await expect(page.locator('#adocaoNote')).toContainText('40 pessoas usaram o Ronda pela primeira vez');
+	expect(calls.filter((p) => p.ucprop === 'timestamp')).toEqual([]);
+});
+
+test('HTTP 429: avisa, espera e continua', async ({ page, problems }) => {
+	await page.clock.install({ time: NOW });
+	await mockPtwiki(page);
+	let refused = 0;
+	await page.route(/ucdir=newer|ucprop=timestamp&|letag=Ronda&lestart=[^&]*&lelimit=max&leprop=user/, (route) => {
+		if (refused++ < 3) return route.fulfill({ status: 429, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' });
+		return route.fallback();
+	});
+	await page.goto('/ronda/');
+	await expect(page.locator('#status')).toContainText('Limite de consultas da Wikimedia atingido');
+	for (let i = 0; i < 12; i++) await page.clock.runFor(5000);
+	await expect(page.locator('#adocaoNote')).toContainText('pela primeira vez neste período');
+	await expect(page.locator('#status')).not.toContainText('Limite');
+	// o navegador registra os 429 simulados no console
+	for (let i = problems.length - 1; i >= 0; i--) if (/status of 429/.test(problems[i])) problems.splice(i, 1);
+});
